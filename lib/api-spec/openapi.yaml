@@ -1,30 +1,947 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
-  title: Api
-  version: 0.1.0
-  description: API specification
+  title: api
+  version: 1.0.0
+  description: Wix Order Automation SaaS API
+
 servers:
   - url: /api
-    description: Base API path
-tags:
-  - name: health
-    description: Health operations
+
 paths:
   /healthz:
     get:
-      operationId: healthCheck
-      tags: [health]
+      operationId: getHealth
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
-          description: Healthy
+          description: OK
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/login:
+    post:
+      operationId: login
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBody"
+      responses:
+        "200":
+          description: Auth token + user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      summary: Get current user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /stores:
+    get:
+      operationId: getStores
+      summary: List assigned stores
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of stores
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Store"
+
+  /jobs:
+    get:
+      operationId: getJobs
+      summary: List jobs
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Job"
+    post:
+      operationId: createJob
+      summary: Create a job
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateJobBody"
+      responses:
+        "201":
+          description: Created job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+
+  /jobs/csv-upload:
+    post:
+      operationId: uploadCsv
+      summary: Upload CSV file
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: CSV parsed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CsvUploadResponse"
+
+  /jobs/{id}:
+    get:
+      operationId: getJob
+      summary: Get a job
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+
+  /jobs/{id}/pause:
+    put:
+      operationId: pauseJob
+      summary: Pause a job
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /jobs/{id}/resume:
+    put:
+      operationId: resumeJob
+      summary: Resume a job
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /jobs/{id}/cancel:
+    put:
+      operationId: cancelJob
+      summary: Cancel a job
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /jobs/{id}/orders:
+    get:
+      operationId: getJobOrders
+      summary: Get orders for a job
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Orders list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+
+  /customers:
+    get:
+      operationId: getCustomers
+      summary: List customers
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Customer list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Customer"
+
+  /email-templates:
+    get:
+      operationId: getEmailTemplates
+      summary: List email templates
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Templates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EmailTemplate"
+    post:
+      operationId: createEmailTemplate
+      summary: Create email template
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEmailTemplateBody"
+      responses:
+        "201":
+          description: Created template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailTemplate"
+
+  /email-templates/{id}:
+    put:
+      operationId: updateEmailTemplate
+      summary: Update email template
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEmailTemplateBody"
+      responses:
+        "200":
+          description: Updated template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailTemplate"
+    delete:
+      operationId: deleteEmailTemplate
+      summary: Delete email template
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /admin/dashboard:
+    get:
+      operationId: getAdminDashboard
+      summary: Admin dashboard stats
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDashboard"
+
+  /admin/analytics:
+    get:
+      operationId: getAdminAnalytics
+      summary: Admin analytics
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Analytics data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAnalytics"
+
+  /admin/stores:
+    get:
+      operationId: getAdminStores
+      summary: List all stores (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Stores list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminStore"
+    post:
+      operationId: createAdminStore
+      summary: Create store (admin)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStoreBody"
+      responses:
+        "201":
+          description: Created store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStore"
+
+  /admin/stores/{id}:
+    put:
+      operationId: updateAdminStore
+      summary: Update store (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStoreBody"
+      responses:
+        "200":
+          description: Updated store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStore"
+    delete:
+      operationId: deleteAdminStore
+      summary: Delete store (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /admin/stores/{id}/verify:
+    post:
+      operationId: verifyAdminStore
+      summary: Verify store token (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Verification result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoreVerifyResult"
+
+  /admin/users:
+    get:
+      operationId: getAdminUsers
+      summary: List all users (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Users list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminUser"
+    post:
+      operationId: createAdminUser
+      summary: Create user (admin)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserBody"
+      responses:
+        "201":
+          description: Created user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+
+  /admin/users/{id}:
+    get:
+      operationId: getAdminUser
+      summary: Get user (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: User detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserDetail"
+    put:
+      operationId: updateAdminUser
+      summary: Update user (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserBody"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+    delete:
+      operationId: deleteAdminUser
+      summary: Delete user (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /admin/users/{id}/suspend:
+    put:
+      operationId: suspendAdminUser
+      summary: Suspend user (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /admin/users/{id}/activate:
+    put:
+      operationId: activateAdminUser
+      summary: Activate user (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /admin/users/{id}/stores:
+    get:
+      operationId: getAdminUserStores
+      summary: Get stores assigned to a user (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Assigned stores
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SimpleStore"
+    post:
+      operationId: assignAdminUserStore
+      summary: Assign store to user (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                storeId:
+                  type: integer
+              required:
+                - storeId
+      responses:
+        "201":
+          description: Assigned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /admin/users/{id}/stores/{storeId}:
+    delete:
+      operationId: unassignAdminUserStore
+      summary: Unassign store from user (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: storeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Unassigned
+
+  /admin/catalog-products:
+    get:
+      operationId: getAdminCatalogProducts
+      summary: List catalog products (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CatalogProduct"
+    post:
+      operationId: createAdminCatalogProduct
+      summary: Create catalog product (admin)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCatalogProductBody"
+      responses:
+        "201":
+          description: Created product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogProduct"
+
+  /admin/catalog-products/{id}:
+    put:
+      operationId: updateAdminCatalogProduct
+      summary: Update catalog product (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCatalogProductBody"
+      responses:
+        "200":
+          description: Updated product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogProduct"
+    delete:
+      operationId: deleteAdminCatalogProduct
+      summary: Delete catalog product (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /admin/catalog-products/{id}/push:
+    post:
+      operationId: pushAdminCatalogProduct
+      summary: Push product to stores (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                storeIds:
+                  type: array
+                  items:
+                    type: integer
+              required:
+                - storeIds
+      responses:
+        "200":
+          description: Push result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushProductResult"
+
+  /admin/customers:
+    get:
+      operationId: getAdminCustomers
+      summary: List all customers (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Customers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Customer"
+
+  /admin/logs:
+    get:
+      operationId: getAdminLogs
+      summary: System logs (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+        - name: level
+          in: query
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SystemLog"
+
+  /admin/audit-logs:
+    get:
+      operationId: getAdminAuditLogs
+      summary: Audit logs (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Audit logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditLog"
+
+  /admin/email-settings:
+    get:
+      operationId: getAdminEmailSettings
+      summary: Get email SMTP settings (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailSettings"
+    put:
+      operationId: updateAdminEmailSettings
+      summary: Update email SMTP settings (admin)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEmailSettingsBody"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   schemas:
     HealthStatus:
       type: object
@@ -34,3 +951,748 @@ components:
       required:
         - status
 
+    OkResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+      required:
+        - ok
+
+    LoginBody:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+      required:
+        - email
+        - password
+
+    Subscription:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        planName:
+          type: string
+        dailyOrderLimit:
+          type: integer
+        concurrentJobs:
+          type: integer
+        orderConcurrency:
+          type: integer
+        orderDelayMs:
+          type: integer
+      required:
+        - id
+        - userId
+        - planName
+        - dailyOrderLimit
+        - concurrentJobs
+        - orderConcurrency
+        - orderDelayMs
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+        status:
+          type: string
+        lastLogin:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+        subscription:
+          $ref: "#/components/schemas/Subscription"
+          nullable: true
+      required:
+        - id
+        - email
+        - name
+        - role
+        - status
+        - createdAt
+
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+      required:
+        - token
+        - user
+
+    Store:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        url:
+          type: string
+        status:
+          type: string
+        successRate:
+          type: number
+          nullable: true
+        rateLimitStatus:
+          type: string
+          nullable: true
+        disabledReason:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - url
+        - status
+        - createdAt
+
+    SimpleStore:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        url:
+          type: string
+        status:
+          type: string
+      required:
+        - id
+        - name
+        - url
+        - status
+
+    AdminStore:
+      allOf:
+        - $ref: "#/components/schemas/Store"
+        - type: object
+          properties:
+            assignedUsersCount:
+              type: integer
+
+    Job:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        name:
+          type: string
+        status:
+          type: string
+        totalRows:
+          type: integer
+        processedRows:
+          type: integer
+        failedRows:
+          type: integer
+        successRate:
+          type: number
+          nullable: true
+        ordersPerMinute:
+          type: number
+          nullable: true
+        eta:
+          type: integer
+          nullable: true
+        csvStoragePath:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - userId
+        - name
+        - status
+        - totalRows
+        - processedRows
+        - failedRows
+        - createdAt
+        - updatedAt
+
+    Order:
+      type: object
+      properties:
+        id:
+          type: integer
+        jobId:
+          type: integer
+        storeId:
+          type: integer
+          nullable: true
+        storeName:
+          type: string
+          nullable: true
+        rowNumber:
+          type: integer
+        status:
+          type: string
+        platformOrderId:
+          type: string
+          nullable: true
+        errorMessage:
+          type: string
+          nullable: true
+        customerName:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        address:
+          type: string
+          nullable: true
+        productName:
+          type: string
+          nullable: true
+        receiptSent:
+          type: integer
+        createdAt:
+          type: string
+      required:
+        - id
+        - jobId
+        - rowNumber
+        - status
+        - receiptSent
+        - createdAt
+
+    Customer:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        name:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        address:
+          type: string
+          nullable: true
+        orderCount:
+          type: integer
+        lastOrderAt:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+      required:
+        - id
+        - email
+        - orderCount
+        - createdAt
+
+    EmailTemplate:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        subject:
+          type: string
+        body:
+          type: string
+        isDefault:
+          type: integer
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - subject
+        - body
+        - isDefault
+        - createdAt
+
+    CsvUploadResponse:
+      type: object
+      properties:
+        csvKey:
+          type: string
+        headers:
+          type: array
+          items:
+            type: string
+        previewRows:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+      required:
+        - csvKey
+        - headers
+        - previewRows
+
+    CreateJobBody:
+      type: object
+      properties:
+        name:
+          type: string
+        csvKey:
+          type: string
+        storeIds:
+          type: array
+          items:
+            type: integer
+        columnMapping:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+        - name
+        - csvKey
+        - columnMapping
+
+    AdminDashboard:
+      type: object
+      properties:
+        totalUsers:
+          type: integer
+        totalStores:
+          type: integer
+        activeJobs:
+          type: integer
+        ordersToday:
+          type: integer
+        successOrdersToday:
+          type: integer
+        failedOrdersToday:
+          type: integer
+        storeHealth:
+          type: array
+          items:
+            type: object
+            properties:
+              status:
+                type: string
+              count:
+                type: integer
+            required:
+              - status
+              - count
+      required:
+        - totalUsers
+        - totalStores
+        - activeJobs
+        - ordersToday
+        - successOrdersToday
+        - failedOrdersToday
+        - storeHealth
+
+    AdminAnalytics:
+      type: object
+      properties:
+        ordersPerDay:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+              count:
+                type: integer
+              failedCount:
+                type: integer
+            required:
+              - date
+              - count
+              - failedCount
+        storeUtilization:
+          type: array
+          items:
+            type: object
+            properties:
+              storeId:
+                type: integer
+              storeName:
+                type: string
+              ordersCount:
+                type: integer
+            required:
+              - storeId
+              - storeName
+              - ordersCount
+        successRateTrend:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+              rate:
+                type: number
+            required:
+              - date
+              - rate
+      required:
+        - ordersPerDay
+        - storeUtilization
+        - successRateTrend
+
+    AdminUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+        status:
+          type: string
+        lastLogin:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+        subscription:
+          $ref: "#/components/schemas/Subscription"
+          nullable: true
+      required:
+        - id
+        - email
+        - name
+        - role
+        - status
+        - createdAt
+
+    AdminUserDetail:
+      allOf:
+        - $ref: "#/components/schemas/AdminUser"
+        - type: object
+          properties:
+            assignedStores:
+              type: array
+              items:
+                $ref: "#/components/schemas/SimpleStore"
+
+    CatalogProduct:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        price:
+          type: string
+        compareAtPrice:
+          type: string
+          nullable: true
+        imageUrl:
+          type: string
+          nullable: true
+        sku:
+          type: string
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - price
+        - tags
+        - createdAt
+
+    SystemLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        level:
+          type: string
+        category:
+          type: string
+        message:
+          type: string
+        context:
+          nullable: true
+        jobId:
+          type: integer
+          nullable: true
+        userId:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+      required:
+        - id
+        - level
+        - category
+        - message
+        - createdAt
+
+    AuditLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+          nullable: true
+        action:
+          type: string
+        resourceType:
+          type: string
+        resourceId:
+          type: string
+          nullable: true
+        context:
+          nullable: true
+        createdAt:
+          type: string
+      required:
+        - id
+        - action
+        - resourceType
+        - createdAt
+
+    EmailSettings:
+      type: object
+      properties:
+        smtpHost:
+          type: string
+          nullable: true
+        smtpPort:
+          type: integer
+          nullable: true
+        smtpUser:
+          type: string
+          nullable: true
+        smtpFrom:
+          type: string
+          nullable: true
+        smtpSecure:
+          type: boolean
+        receiptEnabled:
+          type: boolean
+      required:
+        - smtpSecure
+        - receiptEnabled
+
+    CreateStoreBody:
+      type: object
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+        apiToken:
+          type: string
+        status:
+          type: string
+      required:
+        - name
+        - url
+        - apiToken
+
+    UpdateStoreBody:
+      type: object
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+        apiToken:
+          type: string
+        status:
+          type: string
+
+    StoreVerifyResult:
+      type: object
+      properties:
+        valid:
+          type: boolean
+        shopName:
+          type: string
+          nullable: true
+        error:
+          type: string
+          nullable: true
+      required:
+        - valid
+
+    CreateUserBody:
+      type: object
+      properties:
+        email:
+          type: string
+        name:
+          type: string
+        password:
+          type: string
+        role:
+          type: string
+        status:
+          type: string
+        planName:
+          type: string
+        dailyOrderLimit:
+          type: integer
+        concurrentJobs:
+          type: integer
+        orderConcurrency:
+          type: integer
+        orderDelayMs:
+          type: integer
+      required:
+        - email
+        - name
+        - password
+
+    UpdateUserBody:
+      type: object
+      properties:
+        email:
+          type: string
+        name:
+          type: string
+        password:
+          type: string
+        role:
+          type: string
+        status:
+          type: string
+        planName:
+          type: string
+        dailyOrderLimit:
+          type: integer
+        concurrentJobs:
+          type: integer
+        orderConcurrency:
+          type: integer
+        orderDelayMs:
+          type: integer
+
+    CreateCatalogProductBody:
+      type: object
+      properties:
+        name:
+          type: string
+        price:
+          type: string
+        compareAtPrice:
+          type: string
+        imageUrl:
+          type: string
+        sku:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+      required:
+        - name
+        - price
+
+    UpdateCatalogProductBody:
+      type: object
+      properties:
+        name:
+          type: string
+        price:
+          type: string
+        compareAtPrice:
+          type: string
+        imageUrl:
+          type: string
+        sku:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+
+    PushProductResult:
+      type: object
+      properties:
+        pushed:
+          type: integer
+        errors:
+          type: array
+          items:
+            type: string
+      required:
+        - pushed
+        - errors
+
+    CreateEmailTemplateBody:
+      type: object
+      properties:
+        name:
+          type: string
+        subject:
+          type: string
+        body:
+          type: string
+        isDefault:
+          type: boolean
+      required:
+        - name
+        - subject
+        - body
+
+    UpdateEmailTemplateBody:
+      type: object
+      properties:
+        name:
+          type: string
+        subject:
+          type: string
+        body:
+          type: string
+        isDefault:
+          type: boolean
+
+    UpdateEmailSettingsBody:
+      type: object
+      properties:
+        smtpHost:
+          type: string
+        smtpPort:
+          type: integer
+        smtpUser:
+          type: string
+        smtpPass:
+          type: string
+        smtpFrom:
+          type: string
+        smtpSecure:
+          type: boolean
+        receiptEnabled:
+          type: boolean

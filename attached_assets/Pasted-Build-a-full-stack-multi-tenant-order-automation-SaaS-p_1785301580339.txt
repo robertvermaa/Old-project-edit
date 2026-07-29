@@ -1,0 +1,154 @@
+Build a full-stack multi-tenant order automation SaaS platform for **WIX** stores. This is a production-ready web app where an admin manages users and stores, and users can bulk-create orders by uploading CSV files. Everything should be built with React + TypeScript (Vite) on the frontend and Node.js + Express + TypeScript on the backend, PostgreSQL with Drizzle ORM as the database, and pg-boss for job queuing.
+
+## TECH STACK
+- Frontend: React, TypeScript, Vite, Tailwind CSS, Radix UI, Lucide icons, TanStack Query, Wouter routing, Recharts
+- Backend: Node.js, Express, TypeScript, Zod validation, Pino logging
+- Database: PostgreSQL, Drizzle ORM, pg-boss (job queue)
+- Auth: JWT (7-day expiry), bcryptjs password hashing
+
+## DATABASE SCHEMA
+1. users — id, email, name, password_hash, role (admin/user), status (active/suspended), last_login, created_at, deleted_at
+2. subscriptions — id, userId (FK), plan_name, daily_order_limit, concurrent_jobs, order_concurrency, order_delay_ms
+3. stores — id, name, url, api_token, status (active/paused/disabled), success_rate, rate_limit_status, disabled_reason, created_at
+4. user_store_assignments — userId (FK), storeId (FK)
+5. jobs — id, userId (FK), name, status (pending/running/paused/completed/failed), total_rows, processed_rows, failed_rows, success_rate, orders_per_minute, eta, csv_storage_path, created_at, updated_at
+6. orders — id, jobId (FK), storeId (FK), row_number, status (pending/success/failed), platform_order_id, error_message, customer_name, email, address, product_name, created_at
+7. customers — id, userId (FK), email, name, phone, address, order_count, last_order_at — unique per (userId, email)
+8. catalog_products — id, name, price, compare_at_price, image_url, sku, tags, created_at
+9. system_logs — id, level, category, message, context (jsonb), job_id, user_id, created_at
+10. audit_logs — id, user_id, action, resource_type, resource_id, context (jsonb), created_at
+
+
+Implement a TokenBucket rate limiter (2.5 requests/second per store) wrapping all API calls.
+
+Functions:
+1. createOrder(store, orderData) — POST /orders — Send customer name, email, phone, shipping address (address1, city, province, zip, country), line items (product title, price, quantity), payment method = COD/Cash on Delivery — Return { success, orderId, error? }
+2. markOrderPaid(store, orderId) — POST /orders/{orderId}/payment/success — Mark order as paid — Return { success, error? }
+3. ensureShippingSetup(store) — GET /shipping-zones — Check if COD shipping zone exists, if not POST /shipping-zones to create one covering all countries — Return { success, error? }
+4. createProduct(store, productData) — POST /products — Create published product with title, price, compare_at_price, image_url, sku, status = active — Return { success, productId, variantId, error? }
+5. fetchProducts(store) — GET /products?limit=250 — Paginate through all products — Return array of { id, title, price, sku, variants }
+6. verifyStoreToken(store) — GET /shop — Lightweight call to verify token validity — Return { valid, error? }
+
+## WORKER ENGINE (src/lib/worker.ts)
+Job Lifecycle: pending → running → completed/failed/paused
+On server startup: recover orphaned running jobs back to pending
+
+Processing Logic:
+- Global row queue: all active stores compete for next unprocessed row
+- Per-store concurrency from subscription (order_concurrency)
+- Per-job concurrent jobs limit (concurrent_jobs)
+- Configurable delay between orders (order_delay_ms)
+
+Per-Row Steps:
+1. Parse CSV row → customer data + product info
+2. Check productCache (in-memory per job) → if product not found on store, call createProduct()
+3. Call ensureShippingSetup() once per store per job
+4. Call createOrder() → if success, call markOrderPaid()
+5. Save result to orders table, update job stats (processed_rows, failed_rows, orders_per_minute, eta)
+
+Fallback: if store fails, try up to 3 other random active stores for that row — if all fail, mark row failed
+
+Store Health:
+- 401/403 → mark store disabled, disabled_reason = "Authentication failed"
+- No COD shipping → mark store disabled, disabled_reason = "Missing COD shipping zone"
+- 429 → mark store rate_limited, pause 60 seconds then auto-resume
+
+Stats: update orders_per_minute every 30s, eta = remaining_rows / opm, success_rate = success/processed*100
+
+## BACKEND API ROUTES
+
+Auth:
+- POST /api/auth/login
+- GET /api/auth/me
+
+User Routes (auth required):
+- GET /api/stores
+- GET /api/jobs
+- POST /api/jobs
+- GET /api/jobs/:id
+- PUT /api/jobs/:id/pause
+- PUT /api/jobs/:id/resume
+- PUT /api/jobs/:id/cancel
+- GET /api/jobs/:id/orders
+- GET /api/customers
+- GET /api/email-templates
+- POST /api/email-templates
+- PUT /api/email-templates/:id
+
+Admin Routes (admin role required):
+- GET /api/admin/dashboard
+- GET /api/admin/stores
+- POST /api/admin/stores
+- PUT /api/admin/stores/:id
+- DELETE /api/admin/stores/:id
+- POST /api/admin/stores/:id/verify
+- GET /api/admin/users
+- POST /api/admin/users
+- PUT /api/admin/users/:id
+- GET /api/admin/users/:id/stores
+- POST /api/admin/users/:id/stores
+- DELETE /api/admin/users/:id/stores/:storeId
+- GET /api/admin/catalog-products
+- POST /api/admin/catalog-products
+- PUT /api/admin/catalog-products/:id
+- DELETE /api/admin/catalog-products/:id
+- POST /api/admin/catalog-products/:id/push
+- GET /api/admin/customers
+- GET /api/admin/customers/export
+- GET /api/admin/logs
+- GET /api/admin/audit-logs
+- GET /api/admin/analytics
+
+## FRONTEND PAGES
+
+Layout: Sidebar with "Shopline Automation" logo, user info + logout at bottom, role-based nav items
+
+Public: /login — email + password form, JWT stored in localStorage
+
+User Pages:
+- /dashboard — stats cards (active jobs, orders today, success rate, assigned stores count) + recent jobs table
+- /stores — assigned stores list with status badges (active/paused/disabled) and success rate
+- /jobs — jobs table with status, progress bar, orders/min, created date
+- /jobs/new — drag & drop CSV upload + column mapping UI (map CSV columns to customer_name, email, phone, address1, city, province, zip, country, product_name, price, quantity) + job name input + store selection
+- /jobs/:id — live progress bar, stats cards (orders/min, ETA, success rate, failed count), pause/resume/cancel buttons, real-time order log table auto-refresh every 3 seconds (row#, status, store used, customer, order ID, error)
+- /customers — name, email, phone, total orders, last order date
+- /email-templates — list of templates
+- /email-templates/:id — rich text editor for order confirmation email template
+
+Admin Pages:
+- /admin/dashboard — total users, total stores, active jobs, orders today, failed orders, store health pie chart
+- /admin/analytics — orders per day line chart, store utilization bar chart, success rate trend line chart
+- /admin/stores — full CRUD table with name, URL, status, success rate, assigned users count + Verify Token button per store
+- /admin/stores/new — form: store name, URL, API token, status
+- /admin/users — CRUD table with name, email, role, status, plan, last login. Actions: Edit, Suspend, Delete
+- /admin/users/:id — edit profile + subscription settings (plan, daily limit, concurrent jobs, order concurrency, delay) + assigned stores management (add/remove)
+- /admin/catalog-products — CRUD table + Push to Stores dialog (select which stores to push product to)
+- /admin/customers — global customer table + export CSV button
+- /admin/logs — system logs table filterable by level (info/warn/error), category, date range, search
+- /admin/audit-logs — full audit trail table
+
+## AUTH & SECURITY
+- JWT middleware on all /api/* routes except /api/auth/login
+- requireAdmin middleware on all /api/admin/* routes
+- Passwords hashed with bcryptjs (salt rounds 10)
+- Seed admin: admin@admin.com / admin123
+- Role-based UI: hide admin nav from regular users
+
+## CSV FORMAT
+Columns (in any order, user maps them): customer_name, email, phone, address1, city, province, zip, country, product_name, price, quantity
+
+## REAL-TIME UPDATES
+- Job detail page polls every 3 seconds while job is running
+- Toast notifications for all success/error actions
+- Store status changes reflect immediately in UI
+
+## INITIAL SEED DATA
+- Admin user: admin@admin.com / admin123
+- Default plan: name = "Basic", daily_order_limit = 500, concurrent_jobs = 1, order_concurrency = 3, order_delay_ms = 1000
+
+Build the complete app end-to-end, fully functional, all pages connected to real API endpoints and database. No mock data — everything must work with a real Shopline store API token.
+
+--
+Best Regards,
+Pavan Verma
+***Please don't print this e-mail unless you really need to!!!
