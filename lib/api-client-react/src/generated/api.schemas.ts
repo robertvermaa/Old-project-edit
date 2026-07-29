@@ -233,6 +233,7 @@ export interface CreateStoreBody {
   url: string;
   apiToken: string;
   accountId?: string | null;
+  siteId?: string | null;
   status?: string;
 }
 
@@ -241,6 +242,7 @@ export interface UpdateStoreBody {
   url?: string;
   apiToken?: string;
   accountId?: string | null;
+  siteId?: string | null;
   status?: string;
 }
 

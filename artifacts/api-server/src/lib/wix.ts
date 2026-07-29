@@ -67,6 +67,9 @@ async function wixFetch(
       ...(!isOAuthToken && store.accountId
         ? { "wix-account-id": store.accountId }
         : {}),
+      ...(isOAuthToken && store.siteId
+        ? { "wix-site-id": store.siteId }
+        : {}),
       ...(options.headers ?? {}),
     },
   });

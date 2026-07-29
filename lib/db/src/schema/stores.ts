@@ -6,6 +6,7 @@ export const storesTable = pgTable("stores", {
   url: text("url").notNull(),
   apiToken: text("api_token").notNull(),
   accountId: text("account_id"),
+  siteId: text("site_id"),
   status: text("status").notNull().default("active"),
   successRate: real("success_rate"),
   rateLimitStatus: text("rate_limit_status"),

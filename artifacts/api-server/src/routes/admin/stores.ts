@@ -37,8 +37,8 @@ router.get("/admin/stores", async (req, res): Promise<void> => {
 });
 
 router.post("/admin/stores", async (req, res): Promise<void> => {
-  const { name, url, apiToken, accountId, status } = req.body as {
-    name?: string; url?: string; apiToken?: string; accountId?: string; status?: string;
+  const { name, url, apiToken, accountId, siteId, status } = req.body as {
+    name?: string; url?: string; apiToken?: string; accountId?: string; siteId?: string; status?: string;
   };
 
   if (!name || !url || !apiToken) {
@@ -48,7 +48,7 @@ router.post("/admin/stores", async (req, res): Promise<void> => {
 
   const [store] = await db
     .insert(storesTable)
-    .values({ name, url, apiToken, accountId: accountId || null, status: status ?? "active" })
+    .values({ name, url, apiToken, accountId: accountId || null, siteId: siteId || null, status: status ?? "active" })
     .returning();
 
   res.status(201).json(formatStore(store));
@@ -58,8 +58,8 @@ router.put("/admin/stores/:id", async (req, res): Promise<void> => {
   const id = parseId(req.params.id);
   if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
 
-  const { name, url, apiToken, accountId, status } = req.body as {
-    name?: string; url?: string; apiToken?: string; accountId?: string; status?: string;
+  const { name, url, apiToken, accountId, siteId, status } = req.body as {
+    name?: string; url?: string; apiToken?: string; accountId?: string; siteId?: string; status?: string;
   };
 
   const updates: Record<string, unknown> = {};
@@ -67,6 +67,7 @@ router.put("/admin/stores/:id", async (req, res): Promise<void> => {
   if (url != null) updates.url = url;
   if (apiToken != null) updates.apiToken = apiToken;
   if (accountId != null) updates.accountId = accountId || null;
+  if (siteId != null) updates.siteId = siteId || null;
   if (status != null) updates.status = status;
 
   const [store] = await db
