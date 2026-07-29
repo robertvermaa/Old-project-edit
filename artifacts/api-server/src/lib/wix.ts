@@ -1,4 +1,5 @@
 import { Store } from "@workspace/db";
+import { logger } from "./logger";
 
 // TokenBucket rate limiter: 2.5 requests/second per store
 class TokenBucket {
@@ -79,6 +80,9 @@ async function wixFetch(
     if (text) data = JSON.parse(text);
   } catch {
     // ignore parse errors
+  }
+  if (!res.ok) {
+    logger.warn({ path, status: res.status }, "Wix API request failed");
   }
   return { ok: res.ok, status: res.status, data };
 }

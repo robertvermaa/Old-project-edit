@@ -32,6 +32,7 @@ interface ColumnMapping {
   productName: string;
   price: string;
   quantity: string;
+  paymentMethod?: string;
 }
 
 // In-memory state: jobId -> abort flag
@@ -77,6 +78,9 @@ async function processRow(
   const productName = row[mapping.productName] ?? "";
   const price = parseFloat(row[mapping.price] ?? "0") || 0;
   const quantity = parseInt(row[mapping.quantity] ?? "1", 10) || 1;
+  const paymentMethod = mapping.paymentMethod
+    ? (row[mapping.paymentMethod] ?? "").trim().toLowerCase()
+    : "cod";
 
   const shuffled = [...stores].sort(() => Math.random() - 0.5);
   const attempts = shuffled.slice(0, Math.min(4, shuffled.length));
@@ -153,14 +157,16 @@ async function processRow(
 
     const platformOrderId = orderResult.orderId!;
 
-    // Mark order paid
-    const paidResult = await markOrderPaid(store, platformOrderId);
-    if (!paidResult.success) {
-      return {
-        success: false,
-        storeId: store.id,
-        error: `markOrderPaid failed: ${paidResult.error}`,
-      };
+    // COD orders remain unpaid. Only non-COD payment methods are marked paid.
+    if (paymentMethod !== "cod" && paymentMethod !== "cash_on_delivery") {
+      const paidResult = await markOrderPaid(store, platformOrderId);
+      if (!paidResult.success) {
+        return {
+          success: false,
+          storeId: store.id,
+          error: `markOrderPaid failed: ${paidResult.error}`,
+        };
+      }
     }
 
     // Send receipt email (after payment marked)
