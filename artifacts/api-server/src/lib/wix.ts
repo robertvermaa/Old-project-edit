@@ -423,6 +423,48 @@ export async function sendWixReceiptEmail(
   };
 }
 
+export async function sendWixPromotionalEmail(
+  store: Store,
+  data: {
+    recipientEmail: string;
+    subject: string;
+    htmlContent: string;
+    idempotencyKey: string;
+  },
+): Promise<{ success: boolean; transmissionId?: string; error?: string }> {
+  const { ok, status, data: response } = await wixFetch(
+    store,
+    "/email-transmissions/v1/email-transmissions/send",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        emailTransmission: {
+          emailSubject: data.subject,
+          emailHtmlContent: `${data.htmlContent}<p style="font-size:12px;color:#6b7280">{{unsubscribe_url}}</p>`,
+          toRecipients: [{ emailAddress: data.recipientEmail }],
+          type: "MARKETING",
+          marketingOptions: {
+            unsubscribeUrlPlaceholder: "{{unsubscribe_url}}",
+          },
+        },
+        idempotencyKey: data.idempotencyKey,
+      }),
+    },
+  );
+  if (!ok) {
+    if (status === 401 || status === 403) return { success: false, error: "AUTH_FAIL" };
+    return { success: false, error: `HTTP ${status}` };
+  }
+  const transmission = (response as Record<string, unknown>)?.emailTransmission as
+    | Record<string, unknown>
+    | undefined;
+  return {
+    success: true,
+    transmissionId: (transmission?.id as string | undefined) ??
+      ((response as Record<string, unknown>)?.id as string | undefined),
+  };
+}
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
