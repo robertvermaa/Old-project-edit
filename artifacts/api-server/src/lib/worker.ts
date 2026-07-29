@@ -66,7 +66,7 @@ async function processRow(
   mapping: ColumnMapping,
   stores: Store[],
   userId: number,
-): Promise<{ success: boolean; platformOrderId?: string; storeId?: number; error?: string }> {
+): Promise<{ success: boolean; platformOrderId?: string; storeId?: number; error?: string; receiptSent?: boolean }> {
   const customerName = row[mapping.customerName] ?? "";
   const email = row[mapping.email] ?? "";
   const phone = mapping.phone ? row[mapping.phone] : undefined;
@@ -173,7 +173,8 @@ async function processRow(
     }
 
     // Send receipt email (after payment marked)
-    await sendOrderReceipt({
+    const receiptSent = await sendOrderReceipt({
+      store,
       customerName,
       customerEmail: email,
       orderId: platformOrderId,
@@ -218,7 +219,7 @@ async function processRow(
       // Customer upsert is non-critical
     }
 
-    return { success: true, platformOrderId, storeId: store.id };
+    return { success: true, platformOrderId, storeId: store.id, receiptSent };
   }
 
   return { success: false, error: "All stores failed or unavailable" };
@@ -301,7 +302,7 @@ async function runJob(jobId: number): Promise<void> {
       email: row[mapping.email] ?? null,
       address: row[mapping.address1] ? `${row[mapping.address1]}, ${row[mapping.city] ?? ""}, ${row[mapping.country] ?? ""}` : null,
       productName: row[mapping.productName] ?? null,
-      receiptSent: 0,
+      receiptSent: result.receiptSent ? 1 : 0,
     });
 
     if (result.success) {

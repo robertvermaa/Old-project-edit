@@ -1,7 +1,6 @@
-import nodemailer from "nodemailer";
-import { db, emailSettingsTable, emailTemplatesTable } from "@workspace/db";
-import { eq, sql } from "drizzle-orm";
 import { logger } from "./logger";
+import { sendWixReceiptEmail } from "./wix";
+import type { Store } from "@workspace/db";
 
 export interface ReceiptData {
   customerName: string;
@@ -14,64 +13,24 @@ export interface ReceiptData {
   userId: number;
 }
 
-function interpolate(template: string, vars: Record<string, string>): string {
-  return template.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] ?? `{{${key}}}`);
-}
-
-export async function sendOrderReceipt(data: ReceiptData): Promise<void> {
+export async function sendOrderReceipt(data: ReceiptData & { store: Store }): Promise<boolean> {
   try {
-    const [settings] = await db.select().from(emailSettingsTable).limit(1);
-    if (!settings?.receiptEnabled || !settings.smtpHost || !settings.smtpUser || !settings.smtpPass) {
-      return; // Email not configured or disabled
-    }
-
-    // Find a default template for this user, then fall back to any default
-    const templates = await db
-      .select()
-      .from(emailTemplatesTable)
-      .where(
-        sql`(user_id = ${data.userId} and is_default = 1) or is_default = 1`
-      )
-      .limit(1);
-
-    const template = templates[0];
-    if (!template) {
-      logger.warn({ userId: data.userId }, "No email template found for receipt");
-      return;
-    }
-
-    const vars: Record<string, string> = {
+    const result = await sendWixReceiptEmail(data.store, {
+      recipientEmail: data.customerEmail,
       customerName: data.customerName,
-      customerEmail: data.customerEmail,
       orderId: data.orderId,
       productName: data.productName,
-      price: data.price.toFixed(2),
-      quantity: String(data.quantity),
-      address: data.address,
-    };
-
-    const subject = interpolate(template.subject, vars);
-    const html = interpolate(template.body, vars);
-
-    const transporter = nodemailer.createTransport({
-      host: settings.smtpHost,
-      port: settings.smtpPort ?? 587,
-      secure: settings.smtpSecure === 1,
-      auth: {
-        user: settings.smtpUser,
-        pass: settings.smtpPass,
-      },
+      price: data.price,
+      quantity: data.quantity,
     });
-
-    await transporter.sendMail({
-      from: settings.smtpFrom ?? settings.smtpUser,
-      to: data.customerEmail,
-      subject,
-      html,
-    });
-
-    logger.info({ orderId: data.orderId, email: data.customerEmail }, "Receipt email sent");
+    if (!result.success) {
+      logger.error({ orderId: data.orderId, error: result.error }, "Wix receipt transmission failed");
+      return false;
+    }
+    logger.info({ orderId: data.orderId, transmissionId: result.transmissionId }, "Wix receipt accepted");
+    return true;
   } catch (err) {
     logger.error({ err, orderId: data.orderId }, "Failed to send receipt email");
+    return false;
   }
 }

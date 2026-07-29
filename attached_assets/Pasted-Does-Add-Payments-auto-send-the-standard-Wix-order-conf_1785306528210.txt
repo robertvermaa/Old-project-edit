@@ -1,0 +1,38 @@
+Does Add Payments auto-send the standard Wix order confirmation/receipt email?
+Not guaranteed. The Add Payments method docs only state it “adds payment records” and recalculates paymentStatus asynchronously; it does not state that it triggers buyer emails.
+
+Docs: https://dev.wix.com/docs/api-reference/business-solutions/e-commerce/orders/order-transactions/add-payments
+
+Official server-side REST API to send an email
+Use Email Transmissions API (transactional email):
+
+POST https://www.wixapis.com/emails/transmissions/v1/email-transmissions/send
+Docs: https://dev.wix.com/docs/api-reference/business-management/marketing/emails/email-transmission-v1/send-email-transmission
+Required fields include: emailTransmission.emailHtmlContent, emailTransmission.toRecipients, emailTransmission.type.
+Can it be sent from a backend OAuth integration?
+Yes—this is a REST API and supports OAuth. Required scope (per docs): Manage Email Marketing SCOPE.DC-PROMOTE.EMAIL-MARKETING (permission: shoutout.manage).
+
+Does the email request require a CRM contactId?
+No. The Send Email Transmission schema requires toRecipients (not a contactId). (The docs example shows contactId as one option, but it’s not required by the schema.)
+
+How to get/create contactId from email (if you still want it)
+Find by email (recommended):
+GET https://www.wixapis.com/contacts/v5/contacts/find-matching?email=<urlencoded>
+Docs: https://dev.wix.com/docs/api-reference/crm/members-contacts/contacts/contacts-v5/find-matching-contacts
+Scope: Read Contacts (PII) SCOPE.DC-CONTACTS.READ-CONTACTS_LIMITED
+Create contact:
+POST https://www.wixapis.com/contacts/v5/contacts
+Docs: https://dev.wix.com/docs/api-reference/crm/members-contacts/contacts/contacts-v5/create-contact
+Scope: Manage Contacts SCOPE.DC-CONTACTS.MANAGE-CONTACTS
+Can Wix Automations send the buyer email on “order approved / payment received”?
+Yes, you can configure an automation with an order/payment trigger and an email action in the Automations builder. (This is the most “Wix-native” way to ensure emails go out without custom sending.)
+
+Will the standard Wix order email include order number/product/amount for manual REST orders?
+Wix order emails are based on the order record (number, line items, totals). For manual orders, whether the standard Wix email is sent depends on the notification behavior at creation/approval/payment—this isn’t explicitly guaranteed in the Orders/Add Payments docs.
+
+Supported way to ensure a receipt email is sent
+If you need a guaranteed server-side outcome from your integration:
+
+Create/approve the order as needed (Orders API), and
+Send your own transactional email via Email Transmissions (/email-transmissions/send) after you confirm the order is approved/paid.
+If you tell me whether you want the email to be Wix-branded standard receipt or your own HTML receipt, I’ll give you the exact call sequence + minimal required fields for your COD flow.

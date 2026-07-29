@@ -365,3 +365,69 @@ export async function sendWixTriggeredEmail(
   if (ok) return { success: true };
   return { success: false, error: `HTTP ${status}` };
 }
+
+export async function sendWixReceiptEmail(
+  store: Store,
+  data: {
+    recipientEmail: string;
+    customerName: string;
+    orderId: string;
+    productName: string;
+    price: number;
+    quantity: number;
+  },
+): Promise<{ success: boolean; transmissionId?: string; error?: string }> {
+  const subject = `Your Order ${data.orderId} Confirmation`;
+  const html = `
+    <html>
+      <body style="font-family:Arial,sans-serif;color:#172033;line-height:1.5">
+        <h2>Order confirmation</h2>
+        <p>Hi ${escapeHtml(data.customerName || "Customer")},</p>
+        <p>Thank you for your order.</p>
+        <table>
+          <tr><td><strong>Order ID</strong></td><td>${escapeHtml(data.orderId)}</td></tr>
+          <tr><td><strong>Product</strong></td><td>${escapeHtml(data.productName)}</td></tr>
+          <tr><td><strong>Quantity</strong></td><td>${data.quantity}</td></tr>
+          <tr><td><strong>Total</strong></td><td>$${data.price.toFixed(2)}</td></tr>
+        </table>
+      </body>
+    </html>
+  `;
+  const { ok, status, data: response } = await wixFetch(
+    store,
+    "/email-transmissions/v1/email-transmissions/send",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        emailTransmission: {
+          emailSubject: subject,
+          emailHtmlContent: html,
+          toRecipients: [{ emailAddress: data.recipientEmail }],
+          type: "TRANSACTIONAL",
+        },
+        idempotencyKey: data.orderId,
+      }),
+    },
+  );
+  if (!ok) {
+    if (status === 401 || status === 403) return { success: false, error: "AUTH_FAIL" };
+    return { success: false, error: `HTTP ${status}` };
+  }
+  const transmission = (response as Record<string, unknown>)?.emailTransmission as
+    | Record<string, unknown>
+    | undefined;
+  return {
+    success: true,
+    transmissionId: (transmission?.id as string | undefined) ??
+      ((response as Record<string, unknown>)?.id as string | undefined),
+  };
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
