@@ -161,16 +161,15 @@ async function processRow(
 
     const platformOrderId = orderResult.orderId!;
 
-    // COD orders remain unpaid. Only non-COD payment methods are marked paid.
-    if (paymentMethod !== "cod" && paymentMethod !== "cash_on_delivery") {
-      const paidResult = await markOrderPaid(store, platformOrderId);
-      if (!paidResult.success) {
-        return {
-          success: false,
-          storeId: store.id,
-          error: `markOrderPaid failed: ${paidResult.error}`,
-        };
-      }
+    // The requested automation marks the COD order paid after creation using
+    // Wix's official Add Payments endpoint (offline payment record).
+    const paidResult = await markOrderPaid(store, platformOrderId, price * quantity);
+    if (!paidResult.success) {
+      return {
+        success: false,
+        storeId: store.id,
+        error: `markOrderPaid failed: ${paidResult.error}`,
+      };
     }
 
     // Send receipt email (after payment marked)

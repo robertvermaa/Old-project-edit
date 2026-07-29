@@ -316,11 +316,28 @@ export async function createOrder(
 export async function markOrderPaid(
   store: Store,
   orderId: string,
+  amount: number,
 ): Promise<{ success: boolean; error?: string }> {
-  const { ok, status } = await wixFetch(store, `/api/v1/orders/${orderId}/payment/success`, {
+  const { ok, status } = await wixFetch(
+    store,
+    `/ecom/v1/payments/orders/${orderId}/add-payment`,
+    {
     method: "POST",
-    body: JSON.stringify({}),
-  });
+      body: JSON.stringify({
+        payments: [
+          {
+            amount: { amount: amount.toFixed(2), currency: "USD" },
+            refundDisabled: false,
+            regularPaymentDetails: {
+              offlinePayment: true,
+              status: "APPROVED",
+              paymentMethod: "Cash on Delivery",
+            },
+          },
+        ],
+      }),
+    },
+  );
   if (ok) return { success: true };
   if (status === 401 || status === 403) return { success: false, error: "AUTH_FAIL" };
   return { success: false, error: `HTTP ${status}` };
