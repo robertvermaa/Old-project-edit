@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "0YKwGs4Dsh3xotIJEzMGH"
+uri = "file://attached_assets/wix-order-import-sample.csv"
+type = "table"
+title = "Wix Order Import Sample CSV"
