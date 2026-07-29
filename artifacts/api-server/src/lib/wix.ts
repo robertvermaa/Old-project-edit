@@ -44,8 +44,9 @@ async function wixFetch(
   options: RequestInit = {},
 ): Promise<{ ok: boolean; status: number; data: unknown }> {
   await getRateLimiter(store.id).acquire();
-  const baseUrl = store.url.replace(/\/$/, "");
-  const url = `${baseUrl}${path}`;
+  // Wix REST APIs are served from wixapis.com. The store URL is the site's
+  // public URL and must not be used as the API host.
+  const url = `https://www.wixapis.com${path}`;
   const res = await fetch(url, {
     ...options,
     headers: {
@@ -82,13 +83,21 @@ export interface OrderData {
 export async function verifyStoreToken(
   store: Store,
 ): Promise<{ valid: boolean; shopName?: string; error?: string }> {
-  const { ok, status, data } = await wixFetch(store, "/api/v1/shop");
+  const { ok, status, data } = await wixFetch(store, "/site-properties/v4/properties");
   if (ok) {
-    const shop = data as Record<string, unknown>;
-    return { valid: true, shopName: shop?.name as string | undefined };
+    const response = data as Record<string, unknown>;
+    const properties = (response?.properties ?? {}) as Record<string, unknown>;
+    const address = (properties?.address ?? {}) as Record<string, unknown>;
+    const shopName =
+      (properties?.name as string | undefined) ??
+      (properties?.siteName as string | undefined) ??
+      (address?.businessName as string | undefined);
+    return { valid: true, shopName };
   }
-  if (status === 401 || status === 403) return { valid: false, error: "Authentication failed" };
-  return { valid: false, error: `HTTP ${status}` };
+  if (status === 401) return { valid: false, error: "Invalid or expired Wix access token (HTTP 401)" };
+  if (status === 403) return { valid: false, error: "Token lacks the required Wix site permissions (HTTP 403)" };
+  if (status === 404) return { valid: false, error: "Wix site-properties endpoint not found (HTTP 404)" };
+  return { valid: false, error: `Wix verification failed (HTTP ${status})` };
 }
 
 export async function fetchProducts(
