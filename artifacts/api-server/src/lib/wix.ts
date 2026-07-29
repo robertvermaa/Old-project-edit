@@ -47,15 +47,26 @@ async function wixFetch(
   // Wix REST APIs are served from wixapis.com. The store URL is the site's
   // public URL and must not be used as the API host.
   const url = `https://www.wixapis.com${path}`;
+  // Wix API keys are sent raw, while OAuth/application tokens such as IST.*
+  // must use the Bearer scheme. The token prefix is the reliable discriminator
+  // here; accountId alone must not force API-key mode.
+  const isOAuthToken =
+    store.apiToken.startsWith("IST.") ||
+    store.apiToken.startsWith("Oauth") ||
+    store.apiToken.startsWith("oauth");
+  const authorization = isOAuthToken
+    ? `Bearer ${store.apiToken}`
+    : store.apiToken;
   const res = await fetch(url, {
     ...options,
     headers: {
       "Content-Type": "application/json",
-      // Wix API keys are sent raw. OAuth access tokens use Bearer.
-      Authorization: store.accountId
-        ? store.apiToken
-        : `Bearer ${store.apiToken}`,
-      ...(store.accountId ? { "wix-account-id": store.accountId } : {}),
+      Authorization: authorization,
+      // API keys need exactly one Wix context header. OAuth tokens carry the
+      // tenant context and must not be accompanied by an API-key context header.
+      ...(!isOAuthToken && store.accountId
+        ? { "wix-account-id": store.accountId }
+        : {}),
       ...(options.headers ?? {}),
     },
   });
