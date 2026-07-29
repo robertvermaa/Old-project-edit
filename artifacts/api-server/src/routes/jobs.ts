@@ -30,7 +30,14 @@ router.post("/jobs/csv-upload", requireAuth, upload.single("file"), async (req, 
   }
   try {
     const content = fs.readFileSync(req.file.path, "utf-8").replace(/^\uFEFF/, "");
-    const rows = parse(content, { columns: true, skip_empty_lines: true, to_line: 6 }) as Record<string, string>[];
+    const rows = parse(content, {
+      columns: true,
+      skip_empty_lines: true,
+      bom: true,
+      relax_column_count: true,
+      relax_quotes: true,
+      to_line: 6,
+    }) as Record<string, string>[];
     const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
     const previewRows = rows.slice(0, 5).map((r) => headers.map((h) => r[h] ?? ""));
     res.json({ csvKey: req.file.path, headers, previewRows });
@@ -72,7 +79,13 @@ router.post("/jobs", requireAuth, async (req, res): Promise<void> => {
   let totalRows = 0;
   try {
     const content = fs.readFileSync(csvKey, "utf-8");
-    const rows = parse(content, { columns: true, skip_empty_lines: true }) as unknown[];
+    const rows = parse(content, {
+      columns: true,
+      skip_empty_lines: true,
+      bom: true,
+      relax_column_count: true,
+      relax_quotes: true,
+    }) as unknown[];
     totalRows = rows.length;
   } catch {
     res.status(400).json({ error: "CSV file not found or unreadable" });
