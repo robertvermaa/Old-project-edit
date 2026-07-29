@@ -375,21 +375,54 @@ export async function sendWixReceiptEmail(
     productName: string;
     price: number;
     quantity: number;
+    supportPhone?: string | null;
+    brandName?: string | null;
   },
 ): Promise<{ success: boolean; transmissionId?: string; error?: string }> {
-  const subject = `Your Order ${data.orderId} Confirmation`;
+  const fingerprint = stableFingerprint(data.orderId);
+  const palette = ["#0f766e", "#1d4ed8", "#7c3aed", "#b45309"][fingerprint.charCodeAt(0) % 4];
+  const brandName = escapeHtml(data.brandName?.trim() || "Wix Order Desk");
+  const supportPhone = data.supportPhone?.trim()
+    ? escapeHtml(data.supportPhone.trim())
+    : "your store support team";
+  const firstName = escapeHtml(data.customerName || "Customer");
+  const total = (data.price * data.quantity).toFixed(2);
+  const subject = `${data.brandName?.trim() || "Order"} · Confirmation ${fingerprint}`;
   const html = `
-    <html>
-      <body style="font-family:Arial,sans-serif;color:#172033;line-height:1.5">
-        <h2>Order confirmation</h2>
-        <p>Hi ${escapeHtml(data.customerName || "Customer")},</p>
-        <p>Thank you for your order.</p>
-        <table>
-          <tr><td><strong>Order ID</strong></td><td>${escapeHtml(data.orderId)}</td></tr>
-          <tr><td><strong>Product</strong></td><td>${escapeHtml(data.productName)}</td></tr>
-          <tr><td><strong>Quantity</strong></td><td>${data.quantity}</td></tr>
-          <tr><td><strong>Total</strong></td><td>$${data.price.toFixed(2)}</td></tr>
-        </table>
+    <html><body style="margin:0;background:#f4f7fb;font-family:Arial,Helvetica,sans-serif;color:#172033">
+      <div style="display:none;max-height:0;overflow:hidden;opacity:0">
+        Confirmation ${fingerprint} for your paid Wix order ${escapeHtml(data.orderId)}.
+      </div>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f7fb;padding:28px 12px">
+        <tr><td align="center">
+          <table role="presentation" width="620" cellpadding="0" cellspacing="0" style="max-width:620px;background:#ffffff;border:1px solid #e5e7eb;border-radius:16px;overflow:hidden">
+            <tr><td style="background:${palette};padding:28px 32px;color:#fff">
+              <div style="font-size:13px;letter-spacing:1.4px;text-transform:uppercase;opacity:.85">${brandName} · Wix</div>
+              <div style="font-size:28px;font-weight:700;margin-top:10px">Payment received</div>
+              <div style="font-size:14px;margin-top:7px;opacity:.9">Order confirmation · ${fingerprint}</div>
+            </td></tr>
+            <tr><td style="padding:30px 32px">
+              <p style="font-size:17px;margin:0 0 12px">Hi ${firstName},</p>
+              <p style="font-size:15px;line-height:1.6;color:#526072;margin:0 0 24px">
+                Thanks for your order. Your payment has been recorded successfully and your order is now confirmed.
+              </p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:10px">
+                <tr><td style="padding:14px 16px;color:#667085;font-size:13px">ORDER REFERENCE</td><td align="right" style="padding:14px 16px;font-family:monospace;font-size:13px">${escapeHtml(data.orderId)}</td></tr>
+                <tr><td style="padding:14px 16px;color:#667085;font-size:13px;border-top:1px solid #e5e7eb">ITEM</td><td align="right" style="padding:14px 16px;font-size:14px;border-top:1px solid #e5e7eb">${escapeHtml(data.productName)}</td></tr>
+                <tr><td style="padding:14px 16px;color:#667085;font-size:13px;border-top:1px solid #e5e7eb">QUANTITY</td><td align="right" style="padding:14px 16px;font-size:14px;border-top:1px solid #e5e7eb">${data.quantity}</td></tr>
+                <tr><td style="padding:16px;color:#172033;font-weight:700;border-top:1px solid #e5e7eb">TOTAL PAID</td><td align="right" style="padding:16px;color:${palette};font-size:20px;font-weight:700;border-top:1px solid #e5e7eb">$${total} USD</td></tr>
+              </table>
+              <p style="font-size:13px;line-height:1.6;color:#667085;margin:24px 0 0">
+                Need help with this order or want to request a cancellation? Contact store support at <strong>${supportPhone}</strong>.
+              </p>
+            </td></tr>
+            <tr><td style="background:#f8fafc;padding:18px 32px;color:#667085;font-size:12px;line-height:1.5">
+              This is a transactional receipt for a Wix order. Please keep your order reference for support.
+              <br><strong>${brandName}</strong> · Powered by Wix
+            </td></tr>
+          </table>
+        </td></tr>
+      </table>
       </body>
     </html>
   `;
@@ -421,6 +454,12 @@ export async function sendWixReceiptEmail(
     transmissionId: (transmission?.id as string | undefined) ??
       ((response as Record<string, unknown>)?.id as string | undefined),
   };
+}
+
+function stableFingerprint(value: string): string {
+  let hash = 2166136261;
+  for (const char of value) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  return Math.abs(hash).toString(36).toUpperCase().padStart(7, "0").slice(0, 7);
 }
 
 export async function sendWixPromotionalEmail(

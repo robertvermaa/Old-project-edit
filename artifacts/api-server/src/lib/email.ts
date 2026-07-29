@@ -11,6 +11,8 @@ export interface ReceiptData {
   quantity: number;
   address: string;
   userId: number;
+  supportPhone?: string | null;
+  brandName?: string | null;
 }
 
 export async function sendOrderReceipt(data: ReceiptData & { store: Store }): Promise<boolean> {
@@ -22,6 +24,8 @@ export async function sendOrderReceipt(data: ReceiptData & { store: Store }): Pr
       productName: data.productName,
       price: data.price,
       quantity: data.quantity,
+      supportPhone: data.supportPhone,
+      brandName: data.brandName,
     });
     if (!result.success) {
       logger.error({ orderId: data.orderId, error: result.error }, "Wix receipt transmission failed");

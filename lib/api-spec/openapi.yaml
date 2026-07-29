@@ -52,6 +52,26 @@ paths:
               schema:
                 $ref: "#/components/schemas/User"
 
+  /auth/profile:
+    put:
+      operationId: updateProfile
+      summary: Update receipt profile settings
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileBody"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
   /stores:
     get:
       operationId: getStores
@@ -1025,6 +1045,12 @@ components:
           type: string
         name:
           type: string
+        supportPhone:
+          type: string
+          nullable: true
+        brandName:
+          type: string
+          nullable: true
         role:
           type: string
         status:
@@ -1044,6 +1070,13 @@ components:
         - role
         - status
         - createdAt
+    UpdateProfileBody:
+      type: object
+      properties:
+        supportPhone:
+          type: string
+        brandName:
+          type: string
 
     LoginResponse:
       type: object

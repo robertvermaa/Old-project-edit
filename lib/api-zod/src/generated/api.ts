@@ -30,6 +30,8 @@ export const LoginResponse = zod.object({
   "id": zod.int(),
   "email": zod.string(),
   "name": zod.string(),
+  "supportPhone": zod.string().nullish(),
+  "brandName": zod.string().nullish(),
   "role": zod.string(),
   "status": zod.string(),
   "lastLogin": zod.string().nullish(),
@@ -54,6 +56,38 @@ export const GetMeResponse = zod.object({
   "id": zod.int(),
   "email": zod.string(),
   "name": zod.string(),
+  "supportPhone": zod.string().nullish(),
+  "brandName": zod.string().nullish(),
+  "role": zod.string(),
+  "status": zod.string(),
+  "lastLogin": zod.string().nullish(),
+  "createdAt": zod.string(),
+  "subscription": zod.object({
+  "id": zod.int(),
+  "userId": zod.int(),
+  "planName": zod.string(),
+  "dailyOrderLimit": zod.int(),
+  "concurrentJobs": zod.int(),
+  "orderConcurrency": zod.int(),
+  "orderDelayMs": zod.int()
+}).nullish()
+})
+
+
+/**
+ * @summary Update receipt profile settings
+ */
+export const UpdateProfileBody = zod.object({
+  "supportPhone": zod.string().optional(),
+  "brandName": zod.string().optional()
+})
+
+export const UpdateProfileResponse = zod.object({
+  "id": zod.int(),
+  "email": zod.string(),
+  "name": zod.string(),
+  "supportPhone": zod.string().nullish(),
+  "brandName": zod.string().nullish(),
   "role": zod.string(),
   "status": zod.string(),
   "lastLogin": zod.string().nullish(),

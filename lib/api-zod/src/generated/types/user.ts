@@ -11,6 +11,8 @@ export interface User {
   id: number;
   email: string;
   name: string;
+  supportPhone?: string | null;
+  brandName?: string | null;
   role: string;
   status: string;
   lastLogin?: string | null;

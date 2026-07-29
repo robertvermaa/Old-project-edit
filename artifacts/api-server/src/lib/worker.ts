@@ -8,6 +8,7 @@ import {
   storesTable,
   customersTable,
   systemLogsTable,
+  usersTable,
 } from "@workspace/db";
 import {
   createOrder,
@@ -33,6 +34,11 @@ interface ColumnMapping {
   price: string;
   quantity: string;
   paymentMethod?: string;
+}
+
+interface UserSettings {
+  supportPhone?: string | null;
+  brandName?: string | null;
 }
 
 // In-memory state: jobId -> abort flag
@@ -66,6 +72,8 @@ async function processRow(
   mapping: ColumnMapping,
   stores: Store[],
   userId: number,
+  userSettings: UserSettings,
+  preferredStoreId?: number,
 ): Promise<{ success: boolean; platformOrderId?: string; storeId?: number; error?: string; receiptSent?: boolean }> {
   const customerName = row[mapping.customerName] ?? "";
   const email = row[mapping.email] ?? "";
@@ -78,13 +86,9 @@ async function processRow(
   const productName = row[mapping.productName] ?? "";
   const price = parseFloat(row[mapping.price] ?? "0") || 0;
   const quantity = parseInt(row[mapping.quantity] ?? "1", 10) || 1;
-  const paymentMethod = mapping.paymentMethod
-    ? (row[mapping.paymentMethod] ?? "").trim().toLowerCase()
-    : "cod";
-
-  const shuffled = [...stores].sort(() => Math.random() - 0.5);
-  const attempts = shuffled.slice(0, Math.min(4, shuffled.length));
-
+  const attempts = preferredStoreId
+    ? stores.filter((store) => store.id === preferredStoreId)
+    : stores;
   for (const store of attempts) {
     if (store.status !== "active") continue;
 
@@ -183,6 +187,8 @@ async function processRow(
       quantity,
       address: `${address1}, ${city}, ${country}`,
       userId,
+        supportPhone: userSettings.supportPhone,
+        brandName: userSettings.brandName,
     });
 
     // Upsert customer record
@@ -231,6 +237,11 @@ async function runJob(jobId: number): Promise<void> {
 
   const [job] = await db.select().from(jobsTable).where(eq(jobsTable.id, jobId));
   if (!job) return;
+  const [user] = await db
+    .select({ supportPhone: usersTable.supportPhone, brandName: usersTable.brandName })
+    .from(usersTable)
+    .where(eq(usersTable.id, job.userId));
+  const userSettings: UserSettings = user ?? {};
 
   const mapping: ColumnMapping = JSON.parse(job.columnMapping ?? "{}");
   const storeIds: number[] = JSON.parse(job.storeIds ?? "[]");
@@ -276,72 +287,48 @@ async function runJob(jobId: number): Promise<void> {
   let failedRows = job.failedRows;
   let lastStatsUpdate = Date.now();
 
-  for (let i = processedRows; i < rows.length; i++) {
-    const currentState = runningJobs.get(jobId);
-    if (!currentState || currentState.abort) break;
+  // One independent lane per active store. The Wix limiter in wix.ts controls
+  // each lane at the documented per-store request rate, while all stores run
+  // concurrently instead of falling back to four random stores.
+  const counters = { processed: processedRows, failed: failedRows };
+  const workerCount = Math.min(stores.length, Math.max(1, rows.length - processedRows));
+  const runLane = async (store: Store, laneIndex: number): Promise<void> => {
+    let i = processedRows + laneIndex;
+    while (i < rows.length) {
+      const currentState = runningJobs.get(jobId);
+      if (!currentState || currentState.abort) return;
 
-    // Check if job was paused in DB
-    const [currentJob] = await db
-      .select({ status: jobsTable.status })
-      .from(jobsTable)
-      .where(eq(jobsTable.id, jobId));
-    if (currentJob?.status === "paused" || currentJob?.status === "cancelled") break;
-
-    const row = rows[i];
-    const result = await processRow(jobId, i + 1, row, mapping, stores, job.userId);
-
-    const orderStatus = result.success ? "success" : "failed";
-    await db.insert(ordersTable).values({
-      jobId,
-      storeId: result.storeId ?? null,
-      rowNumber: i + 1,
-      status: orderStatus,
-      platformOrderId: result.platformOrderId ?? null,
-      errorMessage: result.error ?? null,
-      customerName: row[mapping.customerName] ?? null,
-      email: row[mapping.email] ?? null,
-      address: row[mapping.address1] ? `${row[mapping.address1]}, ${row[mapping.city] ?? ""}, ${row[mapping.country] ?? ""}` : null,
-      productName: row[mapping.productName] ?? null,
-      receiptSent: result.receiptSent ? 1 : 0,
-    });
-
-    if (result.success) {
-      processedRows++;
-    } else {
-      failedRows++;
-    }
-
-    // Update stats every 30s
-    if (Date.now() - lastStatsUpdate > 30_000) {
-      const elapsedMin = (Date.now() - startTime) / 60_000;
-      const ordersPerMinute = elapsedMin > 0 ? processedRows / elapsedMin : 0;
-      const remaining = rows.length - processedRows - failedRows;
-      const eta = ordersPerMinute > 0 ? Math.ceil(remaining / ordersPerMinute) : null;
-      const successRate = processedRows + failedRows > 0
-        ? (processedRows / (processedRows + failedRows)) * 100
-        : null;
-
-      await db.update(jobsTable).set({
-        processedRows,
-        failedRows,
-        ordersPerMinute,
-        eta,
-        successRate,
-      }).where(eq(jobsTable.id, jobId));
-
-      lastStatsUpdate = Date.now();
-    }
-
-    // Subscription delay
-    if (job.status !== "paused") {
-      const [sub] = await db
-        .select()
+      const [currentJob] = await db
+        .select({ status: jobsTable.status })
         .from(jobsTable)
         .where(eq(jobsTable.id, jobId));
-      const delayMs = 1000; // default
-      if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
+      if (currentJob?.status === "paused" || currentJob?.status === "cancelled") return;
+
+      const row = rows[i];
+      const result = await processRow(jobId, i + 1, row, mapping, stores, job.userId, userSettings, store.id);
+
+      const orderStatus = result.success ? "success" : "failed";
+      await db.insert(ordersTable).values({
+        jobId,
+        storeId: result.storeId ?? null,
+        rowNumber: i + 1,
+        status: orderStatus,
+        platformOrderId: result.platformOrderId ?? null,
+        errorMessage: result.error ?? null,
+        customerName: row[mapping.customerName] ?? null,
+        email: row[mapping.email] ?? null,
+        address: row[mapping.address1] ? `${row[mapping.address1]}, ${row[mapping.city] ?? ""}, ${row[mapping.country] ?? ""}` : null,
+        productName: row[mapping.productName] ?? null,
+        receiptSent: result.receiptSent ? 1 : 0,
+      });
+      if (result.success) counters.processed++;
+      else counters.failed++;
+      i += workerCount;
     }
-  }
+  };
+  await Promise.all(stores.slice(0, workerCount).map((store, index) => runLane(store, index)));
+  processedRows = counters.processed;
+  failedRows = counters.failed;
 
   const elapsedMin = (Date.now() - startTime) / 60_000;
   const ordersPerMinute = elapsedMin > 0 ? processedRows / elapsedMin : 0;

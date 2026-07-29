@@ -32,11 +32,18 @@ export interface User {
   id: number;
   email: string;
   name: string;
+  supportPhone?: string | null;
+  brandName?: string | null;
   role: string;
   status: string;
   lastLogin?: string | null;
   createdAt: string;
   subscription?: Subscription | null;
+}
+
+export interface UpdateProfileBody {
+  supportPhone?: string;
+  brandName?: string;
 }
 
 export interface LoginResponse {

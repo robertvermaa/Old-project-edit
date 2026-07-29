@@ -56,6 +56,7 @@ export * from './systemLog';
 export * from './updateCatalogProductBody';
 export * from './updateEmailSettingsBody';
 export * from './updateEmailTemplateBody';
+export * from './updateProfileBody';
 export * from './updateStoreBody';
 export * from './updateUserBody';
 export * from './uploadCsvBody';

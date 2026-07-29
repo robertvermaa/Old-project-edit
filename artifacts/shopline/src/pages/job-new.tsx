@@ -49,9 +49,18 @@ export default function JobNewPage() {
         };
         
         data.headers.forEach((header) => {
-          const normalized = header.toLowerCase().replace(/\s+/g, '');
+          const normalized = header.toLowerCase().replace(/[\s_-]+/g, '');
           Object.entries(fieldMap).forEach(([key, value]) => {
-            if (normalized.includes(key.toLowerCase())) {
+            const aliases: Record<string, string[]> = {
+              customerName: ['name', 'customer', 'customername', 'customerfullname'],
+              email: ['email', 'emailaddress'],
+              productName: ['product', 'productname', 'item', 'itemname'],
+              price: ['price', 'amount', 'total'],
+              quantity: ['quantity', 'qty'],
+              address: ['address', 'address1', 'street'],
+              storeId: ['store', 'storeid'],
+            };
+            if ((aliases[key] ?? [key]).some((alias) => normalized === alias || normalized.includes(alias))) {
               autoMapping[value] = header;
             }
           });
@@ -109,7 +118,7 @@ export default function JobNewPage() {
     });
   };
 
-  const requiredFields = ['customerName', 'email', 'productName', 'price', 'quantity'];
+  const requiredFields = ['customerName', 'email', 'productName', 'price'];
   const allMapped = requiredFields.every((field) => columnMapping[field]);
 
   return (
@@ -199,9 +208,9 @@ export default function JobNewPage() {
                   </div>
                 ))}
                 
-                {['address', 'storeId'].map((field) => (
+                {['quantity', 'address', 'storeId'].map((field) => (
                   <div key={field}>
-                    <Label htmlFor={`map-${field}`}>{field}</Label>
+                  <Label htmlFor={`map-${field}`}>{field} {field === 'quantity' ? '(optional, defaults to 1)' : ''}</Label>
                     <Select
                       value={columnMapping[field] || ''}
                       onValueChange={(value) =>
@@ -274,7 +283,7 @@ export default function JobNewPage() {
                 </div>
 
                 <div>
-                  <Label>Select Stores (optional)</Label>
+                  <Label>Select Stores (optional — blank means use all assigned active stores)</Label>
                   <div className="space-y-2 mt-2">
                     {stores.map((store) => (
                       <div key={store.id} className="flex items-center gap-2">

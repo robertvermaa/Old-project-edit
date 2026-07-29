@@ -53,6 +53,8 @@ router.post("/auth/login", async (req, res): Promise<void> => {
       id: user.id,
       email: user.email,
       name: user.name,
+      supportPhone: user.supportPhone ?? null,
+      brandName: user.brandName ?? null,
       role: user.role,
       status: user.status,
       lastLogin: user.lastLogin?.toISOString() ?? null,
@@ -82,11 +84,53 @@ router.get("/auth/me", requireAuth, async (req, res): Promise<void> => {
     id: user.id,
     email: user.email,
     name: user.name,
+      supportPhone: user.supportPhone ?? null,
+      brandName: user.brandName ?? null,
     role: user.role,
     status: user.status,
     lastLogin: user.lastLogin?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),
     subscription: sub ?? null,
+  });
+});
+
+router.put("/auth/profile", requireAuth, async (req, res): Promise<void> => {
+  const body = req.body as { supportPhone?: string; brandName?: string };
+  const supportPhone = typeof body.supportPhone === "string"
+    ? body.supportPhone.trim().slice(0, 40)
+    : undefined;
+  const brandName = typeof body.brandName === "string"
+    ? body.brandName.trim().slice(0, 80)
+    : undefined;
+
+  if (supportPhone !== undefined && supportPhone && !/^[+0-9().\-\s]+$/.test(supportPhone)) {
+    res.status(400).json({ error: "Support phone contains invalid characters" });
+    return;
+  }
+
+  const updates: Partial<typeof usersTable.$inferInsert> = {};
+  if (supportPhone !== undefined) updates.supportPhone = supportPhone || null;
+  if (brandName !== undefined) updates.brandName = brandName || null;
+  if (Object.keys(updates).length === 0) {
+    res.status(400).json({ error: "No profile settings provided" });
+    return;
+  }
+
+  const [updated] = await db
+    .update(usersTable)
+    .set(updates)
+    .where(eq(usersTable.id, req.user!.id))
+    .returning();
+  res.json({
+    id: updated.id,
+    email: updated.email,
+    name: updated.name,
+    supportPhone: updated.supportPhone ?? null,
+    brandName: updated.brandName ?? null,
+    role: updated.role,
+    status: updated.status,
+    lastLogin: updated.lastLogin?.toISOString() ?? null,
+    createdAt: updated.createdAt.toISOString(),
   });
 });
 

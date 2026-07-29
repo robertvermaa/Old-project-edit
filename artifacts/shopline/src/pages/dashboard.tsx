@@ -1,14 +1,47 @@
 import { Link } from 'wouter';
-import { useGetJobs } from '@workspace/api-client-react';
+import { useGetJobs, useGetMe } from '@workspace/api-client-react';
 import { PageHeader } from '@/components/layout/page-header';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Plus, TrendingUp, AlertCircle, CheckCircle2, Clock } from 'lucide-react';
+import { Plus, TrendingUp, AlertCircle, CheckCircle2, Clock, Phone, Save } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
+import { CardDescription } from '@/components/ui/card';
+import { useState, useEffect } from 'react';
+import { useToast } from '@/hooks/use-toast';
 import { formatDistanceToNow } from 'date-fns';
 
 export default function DashboardPage() {
   const { data: jobs = [], isLoading } = useGetJobs({ limit: 5 });
+  const { data: user } = useGetMe();
+  const { toast } = useToast();
+  const [supportPhone, setSupportPhone] = useState('');
+  const [brandName, setBrandName] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  useEffect(() => {
+    setSupportPhone(user?.supportPhone ?? '');
+    setBrandName(user?.brandName ?? '');
+  }, [user?.supportPhone, user?.brandName]);
+
+  const saveProfile = async () => {
+    setSavingProfile(true);
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${import.meta.env.BASE_URL}api/auth/profile`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ supportPhone, brandName }),
+      });
+      if (!response.ok) throw new Error((await response.json()).error || 'Unable to save');
+      toast({ title: 'Receipt settings saved', description: 'New orders will use these details.' });
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Could not save settings', description: String(error) });
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const activeJobs = jobs.filter((j) => j.status === 'running' || j.status === 'pending');
   const completedToday = jobs.filter(
@@ -37,6 +70,32 @@ export default function DashboardPage() {
       />
 
       <div className="p-8 space-y-8">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Phone className="h-4 w-4" /> Order receipt settings</CardTitle>
+            <CardDescription>
+              These details appear on every professional Wix receipt for your bulk orders.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+              <div className="md:col-span-1">
+                <Label htmlFor="brand-name">Brand name</Label>
+                <Input id="brand-name" value={brandName} onChange={(e) => setBrandName(e.target.value)} placeholder="Your brand or store name" />
+              </div>
+              <div className="md:col-span-1">
+                <Label htmlFor="support-phone">Order support phone</Label>
+                <Input id="support-phone" value={supportPhone} onChange={(e) => setSupportPhone(e.target.value)} placeholder="+1 555 000 0000" />
+              </div>
+              <Button onClick={saveProfile} disabled={savingProfile || !supportPhone.trim()}>
+                <Save className="h-4 w-4 mr-2" />{savingProfile ? 'Saving...' : 'Save receipt settings'}
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground mt-3">
+              Add a real support number so customers know where to ask about cancellations or order issues.
+            </p>
+          </CardContent>
+        </Card>
         {/* Stats Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card>
