@@ -5,3 +5,4 @@
 - [Wix transactional receipts](wix-email-transmissions.md) — send receipts through Email Transmissions after Add Payments; SMTP and CRM contact IDs are unnecessary.
 - [Wix promotional campaigns](wix-promotional-campaigns.md) — CSV marketing sends require consent, unsubscribe handling, dedupe, idempotency, and assigned-store routing.
 - [Wix order receipts](wix-order-receipts.md) — paid-order receipts use unique order fingerprints, idempotency, Wix branding, and configured support contact details.
+- [CSV upload validation](csv-upload-validation.md) — imports require consistent row lengths, BOM tolerance, and actionable parser errors.

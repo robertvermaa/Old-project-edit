@@ -60,7 +60,11 @@ export default function PromotionalCampaignPage() {
           variant: matchingEmail ? 'default' : 'destructive',
         });
       },
-      onError: () => toast({ variant: 'destructive', title: 'CSV upload failed' }),
+      onError: (error) => toast({
+        variant: 'destructive',
+        title: 'CSV upload failed',
+        description: error instanceof Error ? error.message : 'Could not process CSV file',
+      }),
     },
   });
 

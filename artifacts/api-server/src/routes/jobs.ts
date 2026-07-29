@@ -29,7 +29,7 @@ router.post("/jobs/csv-upload", requireAuth, upload.single("file"), async (req, 
     return;
   }
   try {
-    const content = fs.readFileSync(req.file.path, "utf-8");
+    const content = fs.readFileSync(req.file.path, "utf-8").replace(/^\uFEFF/, "");
     const rows = parse(content, { columns: true, skip_empty_lines: true, to_line: 6 }) as Record<string, string>[];
     const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
     const previewRows = rows.slice(0, 5).map((r) => headers.map((h) => r[h] ?? ""));

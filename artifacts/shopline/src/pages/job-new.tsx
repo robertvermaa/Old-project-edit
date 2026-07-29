@@ -70,8 +70,12 @@ export default function JobNewPage() {
         setStep(2);
         toast({ title: 'CSV uploaded successfully' });
       },
-      onError: () => {
-        toast({ variant: 'destructive', title: 'Upload failed', description: 'Could not process CSV file' });
+      onError: (error) => {
+        toast({
+          variant: 'destructive',
+          title: 'CSV upload failed',
+          description: error instanceof Error ? error.message : 'Could not process CSV file',
+        });
       },
     },
   });
