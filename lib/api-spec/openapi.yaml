@@ -1514,6 +1514,9 @@ components:
           type: string
         apiToken:
           type: string
+        accountId:
+          type: string
+          nullable: true
         status:
           type: string
       required:
@@ -1530,6 +1533,9 @@ components:
           type: string
         apiToken:
           type: string
+        accountId:
+          type: string
+          nullable: true
         status:
           type: string
 

@@ -10,5 +10,6 @@ export interface CreateStoreBody {
   name: string;
   url: string;
   apiToken: string;
+  accountId?: string | null;
   status?: string;
 }

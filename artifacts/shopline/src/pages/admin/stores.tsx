@@ -25,6 +25,7 @@ export default function AdminStoresPage() {
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [apiToken, setApiToken] = useState('');
+  const [accountId, setAccountId] = useState('');
 
   const createMutation = useCreateAdminStore({
     mutation: {
@@ -35,6 +36,7 @@ export default function AdminStoresPage() {
         setName('');
         setUrl('');
         setApiToken('');
+        setAccountId('');
       },
     },
   });
@@ -65,7 +67,7 @@ export default function AdminStoresPage() {
       toast({ variant: 'destructive', title: 'All fields are required' });
       return;
     }
-    createMutation.mutate({ data: { name, url, apiToken } });
+    createMutation.mutate({ data: { name, url, apiToken, accountId: accountId || undefined } });
   };
 
   return (
@@ -116,6 +118,19 @@ export default function AdminStoresPage() {
                     placeholder="sk_xxxxx"
                     data-testid="input-store-token"
                   />
+                </div>
+                <div>
+                  <Label htmlFor="accountId">Wix Account ID</Label>
+                  <Input
+                    id="accountId"
+                    value={accountId}
+                    onChange={(e) => setAccountId(e.target.value)}
+                    placeholder="Required for Wix API keys"
+                    data-testid="input-store-account-id"
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Needed when the token was generated in Wix API Keys Manager.
+                  </p>
                 </div>
                 <Button onClick={handleCreate} disabled={createMutation.isPending} className="w-full" data-testid="button-create-store">
                   {createMutation.isPending ? 'Creating...' : 'Create Store'}

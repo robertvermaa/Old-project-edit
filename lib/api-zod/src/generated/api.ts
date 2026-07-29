@@ -407,6 +407,7 @@ export const CreateAdminStoreBody = zod.object({
   "name": zod.string(),
   "url": zod.string(),
   "apiToken": zod.string(),
+  "accountId": zod.string().nullish(),
   "status": zod.string().optional()
 })
 
@@ -435,6 +436,7 @@ export const UpdateAdminStoreBody = zod.object({
   "name": zod.string().optional(),
   "url": zod.string().optional(),
   "apiToken": zod.string().optional(),
+  "accountId": zod.string().nullish(),
   "status": zod.string().optional()
 })
 

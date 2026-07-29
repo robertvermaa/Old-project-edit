@@ -51,7 +51,11 @@ async function wixFetch(
     ...options,
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${store.apiToken}`,
+      // Wix API keys are sent raw. OAuth access tokens use Bearer.
+      Authorization: store.accountId
+        ? store.apiToken
+        : `Bearer ${store.apiToken}`,
+      ...(store.accountId ? { "wix-account-id": store.accountId } : {}),
       ...(options.headers ?? {}),
     },
   });
