@@ -7,6 +7,7 @@ import {
   Briefcase,
   Users,
   Mail,
+  Send,
   Settings,
   LogOut,
   BarChart3,
@@ -30,6 +31,7 @@ const navItems: NavItem[] = [
   { label: 'Jobs', href: '/jobs', icon: <Briefcase className="h-4 w-4" /> },
   { label: 'Customers', href: '/customers', icon: <Users className="h-4 w-4" /> },
   { label: 'Email Templates', href: '/email-templates', icon: <Mail className="h-4 w-4" /> },
+  { label: 'Promotional Campaign', href: '/promotional-campaign', icon: <Send className="h-4 w-4" /> },
 ];
 
 const adminNavItems: NavItem[] = [

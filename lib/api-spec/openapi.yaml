@@ -352,6 +352,26 @@ paths:
         "204":
           description: Deleted
 
+  /promotional-campaigns/send:
+    post:
+      operationId: sendPromotionalCampaign
+      summary: Send a consent-confirmed Wix promotional campaign from CSV recipients
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PromotionalCampaignInput"
+      responses:
+        "202":
+          description: Campaign accepted and processed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromotionalCampaignResult"
+
   /admin/dashboard:
     get:
       operationId: getAdminDashboard
@@ -1690,6 +1710,71 @@ components:
           type: string
         isDefault:
           type: boolean
+
+    PromotionalCampaignInput:
+      type: object
+      properties:
+        csvKey:
+          type: string
+        subject:
+          type: string
+        htmlContent:
+          type: string
+        storeIds:
+          type: array
+          items:
+            type: integer
+        consentConfirmed:
+          type: boolean
+      required:
+        - csvKey
+        - subject
+        - htmlContent
+        - consentConfirmed
+
+    PromotionalCampaignResult:
+      type: object
+      properties:
+        totalRecipients:
+          type: integer
+        uniqueRecipients:
+          type: integer
+        sent:
+          type: integer
+        failed:
+          type: integer
+        maxRecipientsPerRequest:
+          type: integer
+        storeIds:
+          type: array
+          items:
+            type: integer
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              email:
+                type: string
+              success:
+                type: boolean
+              error:
+                type: string
+                nullable: true
+              storeId:
+                type: integer
+            required:
+              - email
+              - success
+              - storeId
+      required:
+        - totalRecipients
+        - uniqueRecipients
+        - sent
+        - failed
+        - maxRecipientsPerRequest
+        - storeIds
+        - results
 
     UpdateEmailSettingsBody:
       type: object

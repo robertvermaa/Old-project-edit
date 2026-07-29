@@ -3,3 +3,4 @@
 - [api-zod barrel collision](api-zod-barrel.md) — lib/api-zod/src/index.ts must only export from ./generated/api (not ./generated/types) to avoid TS2308 duplicate export errors after codegen.
 - [Wix current APIs](wix-current-api.md) — use Catalog V3, eCommerce Orders, and Delivery Profiles; legacy /api/v1 product/order/shipping routes are unsupported.
 - [Wix transactional receipts](wix-email-transmissions.md) — send receipts through Email Transmissions after Add Payments; SMTP and CRM contact IDs are unnecessary.
+- [Wix promotional campaigns](wix-promotional-campaigns.md) — CSV marketing sends require consent, unsubscribe handling, dedupe, idempotency, and assigned-store routing.

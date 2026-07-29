@@ -315,6 +315,31 @@ export interface UpdateEmailTemplateBody {
   isDefault?: boolean;
 }
 
+export interface PromotionalCampaignInput {
+  csvKey: string;
+  subject: string;
+  htmlContent: string;
+  storeIds?: number[];
+  consentConfirmed: boolean;
+}
+
+export type PromotionalCampaignResultResultsItem = {
+  email: string;
+  success: boolean;
+  error?: string | null;
+  storeId: number;
+};
+
+export interface PromotionalCampaignResult {
+  totalRecipients: number;
+  uniqueRecipients: number;
+  sent: number;
+  failed: number;
+  maxRecipientsPerRequest: number;
+  storeIds: number[];
+  results: PromotionalCampaignResultResultsItem[];
+}
+
 export interface UpdateEmailSettingsBody {
   smtpHost?: string;
   smtpPort?: number;

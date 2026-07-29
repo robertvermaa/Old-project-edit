@@ -336,6 +336,33 @@ export const DeleteEmailTemplateResponse = zod.void()
 
 
 /**
+ * @summary Send a consent-confirmed Wix promotional campaign from CSV recipients
+ */
+export const SendPromotionalCampaignBody = zod.object({
+  "csvKey": zod.string(),
+  "subject": zod.string(),
+  "htmlContent": zod.string(),
+  "storeIds": zod.array(zod.int()).optional(),
+  "consentConfirmed": zod.boolean()
+})
+
+export const SendPromotionalCampaignResponse = zod.object({
+  "totalRecipients": zod.int(),
+  "uniqueRecipients": zod.int(),
+  "sent": zod.int(),
+  "failed": zod.int(),
+  "maxRecipientsPerRequest": zod.int(),
+  "storeIds": zod.array(zod.int()),
+  "results": zod.array(zod.object({
+  "email": zod.string(),
+  "success": zod.boolean(),
+  "error": zod.string().nullish(),
+  "storeId": zod.int()
+}))
+})
+
+
+/**
  * @summary Admin dashboard stats
  */
 export const GetAdminDashboardResponse = zod.object({

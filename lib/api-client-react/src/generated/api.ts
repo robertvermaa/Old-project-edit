@@ -52,6 +52,8 @@ import type {
   LoginResponse,
   OkResponse,
   Order,
+  PromotionalCampaignInput,
+  PromotionalCampaignResult,
   PushAdminCatalogProductBody,
   PushProductResult,
   SimpleStore,
@@ -1378,6 +1380,77 @@ export const useDeleteEmailTemplate = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getDeleteEmailTemplateMutationOptions(options));
+    }
+
+export const getSendPromotionalCampaignUrl = () => {
+
+
+
+
+  return `/api/promotional-campaigns/send`
+}
+
+/**
+ * @summary Send a consent-confirmed Wix promotional campaign from CSV recipients
+ */
+export const sendPromotionalCampaign = async (promotionalCampaignInput: PromotionalCampaignInput, options?: Parameters<typeof customFetch>[1]): Promise<PromotionalCampaignResult> => {
+
+  return customFetch<PromotionalCampaignResult>(getSendPromotionalCampaignUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(promotionalCampaignInput)
+  }
+);}
+
+
+
+
+
+export const getSendPromotionalCampaignMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendPromotionalCampaign>>, TError,{data: BodyType<PromotionalCampaignInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendPromotionalCampaign>>, TError,{data: BodyType<PromotionalCampaignInput>}, TContext> => {
+
+const mutationKey = ['sendPromotionalCampaign'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendPromotionalCampaign>>, {data: BodyType<PromotionalCampaignInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  sendPromotionalCampaign(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendPromotionalCampaignMutationResult = NonNullable<Awaited<ReturnType<typeof sendPromotionalCampaign>>>
+    export type SendPromotionalCampaignMutationBody = BodyType<PromotionalCampaignInput>
+    export type SendPromotionalCampaignMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Send a consent-confirmed Wix promotional campaign from CSV recipients
+ */
+export const useSendPromotionalCampaign = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendPromotionalCampaign>>, TError,{data: BodyType<PromotionalCampaignInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof sendPromotionalCampaign>>,
+        TError,
+        {data: BodyType<PromotionalCampaignInput>},
+        TContext
+      > => {
+      return useMutation(getSendPromotionalCampaignMutationOptions(options));
     }
 
 export const getGetAdminDashboardUrl = () => {

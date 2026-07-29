@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import bcrypt from "bcryptjs";
-import { eq, ilike, or, sql, inArray } from "drizzle-orm";
+import { and, eq, ilike, or, sql, inArray } from "drizzle-orm";
 import {
   db,
   usersTable,
@@ -24,9 +24,12 @@ router.get("/admin/users", async (req, res): Promise<void> => {
     .from(usersTable)
     .leftJoin(subscriptionsTable, eq(subscriptionsTable.userId, usersTable.id))
     .where(
-      search
-        ? or(ilike(usersTable.email, `%${search}%`), ilike(usersTable.name, `%${search}%`))
-        : sql`${usersTable.deletedAt} is null`,
+      and(
+        sql`${usersTable.deletedAt} is null`,
+        search
+          ? or(ilike(usersTable.email, `%${search}%`), ilike(usersTable.name, `%${search}%`))
+          : undefined,
+      ),
     )
     .orderBy(sql`${usersTable.createdAt} desc`)
     .limit(limit)
@@ -164,6 +167,12 @@ router.delete("/admin/users/:id", async (req, res): Promise<void> => {
   const id = parseId(req.params.id);
   if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
 
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, id));
+  if (!user) { res.status(404).json({ error: "User not found" }); return; }
+  if (user.role === "admin") {
+    res.status(403).json({ error: "Admin users cannot be deleted" });
+    return;
+  }
   await db.update(usersTable).set({ deletedAt: new Date() }).where(eq(usersTable.id, id));
   res.sendStatus(204);
 });

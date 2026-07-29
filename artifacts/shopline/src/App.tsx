@@ -14,6 +14,7 @@ import JobNewPage from '@/pages/job-new';
 import CustomersPage from '@/pages/customers';
 import EmailTemplatesPage from '@/pages/email-templates';
 import EmailTemplateDetailPage from '@/pages/email-template-detail';
+import PromotionalCampaignPage from '@/pages/promotional-campaign';
 import AdminDashboardPage from '@/pages/admin/dashboard';
 import AdminAnalyticsPage from '@/pages/admin/analytics';
 import AdminStoresPage from '@/pages/admin/stores';
@@ -148,6 +149,16 @@ function Router() {
           <ProtectedRoute>
             <AppShell>
               <EmailTemplateDetailPage />
+            </AppShell>
+          </ProtectedRoute>
+        )}
+      </Route>
+
+      <Route path="/promotional-campaign">
+        {() => (
+          <ProtectedRoute>
+            <AppShell>
+              <PromotionalCampaignPage />
             </AppShell>
           </ProtectedRoute>
         )}

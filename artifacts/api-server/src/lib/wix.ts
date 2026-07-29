@@ -465,6 +465,25 @@ export async function sendWixPromotionalEmail(
   };
 }
 
+export async function sendWixPromotionalRecipient(
+  store: Store,
+  data: {
+    recipientEmail: string;
+    recipientName?: string;
+    subject: string;
+    htmlContent: string;
+    idempotencyKey: string;
+  },
+): Promise<{ success: boolean; transmissionId?: string; error?: string }> {
+  const name = escapeHtml(data.recipientName?.trim() || "there");
+  return sendWixPromotionalEmail(store, {
+    recipientEmail: data.recipientEmail,
+    subject: data.subject,
+    htmlContent: data.htmlContent.replaceAll("{{recipientName}}", name),
+    idempotencyKey: data.idempotencyKey,
+  });
+}
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")

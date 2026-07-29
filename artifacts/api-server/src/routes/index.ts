@@ -5,6 +5,7 @@ import storesRouter from "./stores";
 import jobsRouter from "./jobs";
 import customersRouter from "./customers";
 import emailTemplatesRouter from "./email-templates";
+import promotionalCampaignsRouter from "./promotional-campaigns";
 import adminRouter from "./admin";
 
 const router: IRouter = Router();
@@ -15,6 +16,7 @@ router.use(storesRouter);
 router.use(jobsRouter);
 router.use(customersRouter);
 router.use(emailTemplatesRouter);
+router.use(promotionalCampaignsRouter);
 router.use("/", adminRouter);
 
 export default router;
