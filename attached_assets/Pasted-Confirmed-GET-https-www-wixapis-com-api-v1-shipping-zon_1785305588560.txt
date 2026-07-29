@@ -1,0 +1,55 @@
+Confirmed: GET https://www.wixapis.com/api/v1/shipping-zones is not a current supported Wix REST endpoint (hence the 404). Use the eCommerce Shipping & Delivery (Delivery Profiles) APIs instead.
+
+1) Read shipping zones + delivery options (supported)
+“Shipping zones” in Wix = Delivery Profiles → Delivery Regions → Delivery Carriers/Rates.
+
+Query delivery profiles (zones/regions/carriers live here)
+
+POST https://www.wixapis.com/ecom/v1/delivery-profiles/query
+
+Docs: https://dev.wix.com/docs/api-reference/business-solutions/e-commerce/shipping-delivery/delivery-profiles/query-delivery-profiles
+
+(Optional) Get one profile by id
+
+GET https://www.wixapis.com/ecom/v1/delivery-profiles/{deliveryProfileId}
+
+Docs: https://dev.wix.com/docs/api-reference/business-solutions/e-commerce/shipping-delivery/delivery-profiles/get-delivery-profile
+
+2) Create a COD shipping method/option (supported)
+Wix doesn’t have a separate “COD shipping method” object in REST. COD is typically modeled as:
+
+a shipping option/rate (e.g., “Cash on Delivery”) and/or
+a payment method configuration (COD is a payment method concept).
+For shipping configuration, you add a carrier/rate to a delivery region:
+
+Add delivery carrier (creates a delivery option/rate under a region)
+POST https://www.wixapis.com/ecom/v1/delivery-profiles/add-delivery-carrier
+Docs: https://dev.wix.com/docs/api-reference/business-solutions/e-commerce/shipping-delivery/delivery-profiles/add-delivery-carrier
+Request body (top-level): { "deliveryRegionId": "...", "deliveryCarrier": { ... } } (the carrier includes backupRate.amount as required)
+3) Create a Wix Stores order with COD (supported endpoint)
+Create Order
+POST https://www.wixapis.com/ecom/v1/orders
+Docs: https://dev.wix.com/docs/api-reference/business-solutions/e-commerce/orders/orders/create-order
+Important: this endpoint requires order.lineItems[].catalogReference (catalog item id + app id), plus other required order fields. Also, COD payment is not set by “payment method: COD” inside Create Order; payment is recorded via Order Transactions → Add Payments (separate endpoint) or left unpaid depending on your flow.
+
+4) OAuth scopes / permissions (from the docs we pulled)
+Read products (Stores Catalog V3): WIX_STORES.PRODUCT_READ (scope shown in docs varies by operation; product write scope is explicitly shown below)
+Create products (Stores Catalog V3): permission WIX_STORES.PRODUCT_CREATE, scope SCOPE.STORES.PRODUCT_WRITE
+Docs: https://dev.wix.com/docs/api-reference/business-solutions/stores/catalog-v3/products-v3/create-product
+Create orders (eCom Orders): permission ECOM.CREATE_ORDERS
+Docs: https://dev.wix.com/docs/api-reference/business-solutions/e-commerce/orders/orders/create-order
+Read shipping configuration: permission ECOM.DELIVERY_PROFILE_READ
+Docs: https://dev.wix.com/docs/api-reference/business-solutions/e-commerce/shipping-delivery/delivery-profiles/query-delivery-profiles
+Configure shipping options: permission ECOM.DELIVERY_CARRIER_ADD (and related update/remove permissions)
+Docs: https://dev.wix.com/docs/api-reference/business-solutions/e-commerce/shipping-delivery/delivery-profiles/add-delivery-carrier
+5) Context headers: wix-site-id vs wix-account-id
+For these site-level endpoints (/ecom/..., /stores/..., /site-properties/...) you should send:
+
+Authorization: Bearer <access_token>
+wix-site-id: <metaSiteId> (your site id)
+wix-account-id is for account-level APIs; don’t send both unless a specific API explicitly says so.
+
+6) Is /api/v1/shipping-zones deprecated/unavailable for OAuth?
+It’s effectively unavailable/not part of the current public REST surface (404). The replacement is the Delivery Profiles API above.
+
+If you want, tell me whether you want COD represented as (A) a shipping rate named “Cash on Delivery” or (B) a payment method, and I’ll map the exact end-to-end call sequence for your automation (product lookup → order create → payment record/unpaid).

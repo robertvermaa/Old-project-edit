@@ -129,6 +129,10 @@ async function processRow(
       if (variantId) productCache.set(cacheKey, variantId);
     }
 
+    if (!variantId) {
+      continue;
+    }
+
     // Create order
     const orderResult = await createOrder(store, {
       customerName,

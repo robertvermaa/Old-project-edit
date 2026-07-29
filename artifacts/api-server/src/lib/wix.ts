@@ -82,7 +82,15 @@ async function wixFetch(
     // ignore parse errors
   }
   if (!res.ok) {
-    logger.warn({ path, status: res.status }, "Wix API request failed");
+    const errorData = data as Record<string, unknown> | null;
+    const details = errorData?.details as Record<string, unknown> | undefined;
+    logger.warn({
+      path,
+      status: res.status,
+      wixCode: typeof errorData?.code === "string" ? errorData.code : undefined,
+      wixMessage: typeof errorData?.message === "string" ? errorData.message : undefined,
+      fieldViolations: Array.isArray(details?.violations) ? details.violations : undefined,
+    }, "Wix API request failed");
   }
   return { ok: res.ok, status: res.status, data };
 }
@@ -125,18 +133,26 @@ export async function verifyStoreToken(
 export async function fetchProducts(
   store: Store,
 ): Promise<Array<{ id: string; title: string; price: string; sku: string; variants: { id: string }[] }>> {
-  const results: unknown[] = [];
-  let cursor: string | undefined;
-  do {
-    const path = `/api/v1/products?limit=250${cursor ? `&cursor=${cursor}` : ""}`;
-    const { ok, data } = await wixFetch(store, path);
-    if (!ok) break;
-    const d = data as Record<string, unknown>;
-    const items = (d?.products as unknown[]) ?? [];
-    results.push(...items);
-    cursor = d?.nextCursor as string | undefined;
-  } while (cursor);
-  return results as ReturnType<typeof fetchProducts> extends Promise<infer T> ? T : never;
+  const { ok, data } = await wixFetch(store, "/stores/v3/products/query", {
+    method: "POST",
+    body: JSON.stringify({ query: { paging: { limit: 100 } } }),
+  });
+  if (!ok) return [];
+  const d = data as Record<string, unknown>;
+  const items = (d?.products ?? d?.items ?? []) as Array<Record<string, unknown>>;
+  return items.map((product) => {
+    const variantsInfo = (product.variantsInfo ?? {}) as Record<string, unknown>;
+    const variants = (variantsInfo.variants ?? product.variants ?? []) as Array<Record<string, unknown>>;
+    const price = (variants[0]?.price ?? {}) as Record<string, unknown>;
+    const actualPrice = (price.actualPrice ?? price) as Record<string, unknown>;
+    return {
+      id: String(product.id ?? ""),
+      title: String(product.name ?? product.title ?? ""),
+      price: String(actualPrice.amount ?? ""),
+      sku: String(variants[0]?.sku ?? ""),
+      variants: variants.map((variant) => ({ id: String(variant.id ?? "") })),
+    };
+  });
 }
 
 export async function createProduct(
@@ -150,27 +166,56 @@ export async function createProduct(
   },
 ): Promise<{ success: boolean; productId?: string; variantId?: string; error?: string }> {
   const body: Record<string, unknown> = {
-    name: productData.title,
-    price: productData.price,
-    visible: true,
-    stock: { trackInventory: false },
+    product: {
+      name: productData.title,
+      productType: "PHYSICAL",
+      physicalProperties: {
+        pricePerUnit: { measurementUnit: 6, quantity: 1 },
+      },
+      variantsInfo: {
+        variants: [
+          {
+            price: {
+              actualPrice: {
+                amount: String(productData.price),
+                currency: "USD",
+              },
+            },
+            physicalProperties: {
+              pricePerUnit: {
+                settings: {
+                  measurementUnit: 6,
+                  quantity: 1,
+                },
+              },
+              productDimensions: { unit: "IN" },
+              packageDimensions: { unit: "IN" },
+            },
+          },
+        ],
+      },
+    },
   };
-  if (productData.compareAtPrice) body.comparePrice = productData.compareAtPrice;
-  if (productData.imageUrl) body.media = [{ url: productData.imageUrl }];
-  if (productData.sku) body.sku = productData.sku;
+  const product = body.product as Record<string, unknown>;
+  if (productData.sku) {
+    const variantsInfo = product.variantsInfo as Record<string, unknown>;
+    const variants = variantsInfo.variants as Array<Record<string, unknown>>;
+    variants[0].sku = productData.sku;
+  }
 
-  const { ok, status, data } = await wixFetch(store, "/api/v1/products", {
+  const { ok, status, data } = await wixFetch(store, "/stores/v3/products", {
     method: "POST",
     body: JSON.stringify(body),
   });
 
   if (ok) {
     const d = data as Record<string, unknown>;
-    const product = d?.product as Record<string, unknown> | undefined;
-    const variants = product?.variants as Array<{ id: string }> | undefined;
+    const createdProduct = (d?.product ?? d) as Record<string, unknown>;
+    const variantsInfo = (createdProduct?.variantsInfo ?? {}) as Record<string, unknown>;
+    const variants = (variantsInfo.variants ?? createdProduct?.variants) as Array<{ id: string }> | undefined;
     return {
       success: true,
-      productId: product?.id as string | undefined,
+      productId: createdProduct?.id as string | undefined,
       variantId: variants?.[0]?.id,
     };
   }
@@ -181,41 +226,21 @@ export async function createProduct(
 export async function ensureShippingSetup(
   store: Store,
 ): Promise<{ success: boolean; error?: string }> {
-  const { ok, data } = await wixFetch(store, "/api/v1/shipping-zones");
-  if (!ok) return { success: false, error: "FETCH_FAIL" };
-
-  const d = data as Record<string, unknown>;
-  const zones = (d?.shippingZones as unknown[]) ?? [];
-  const hasCod = zones.some((z) => {
-    const zone = z as Record<string, unknown>;
-    const methods = (zone?.shippingMethods as unknown[]) ?? [];
-    return methods.some((m) => {
-      const method = m as Record<string, unknown>;
-      return (method?.type as string)?.toLowerCase().includes("cod") ||
-        (method?.name as string)?.toLowerCase().includes("cod") ||
-        (method?.name as string)?.toLowerCase().includes("cash");
-    });
-  });
-
-  if (hasCod) return { success: true };
-
-  const createRes = await wixFetch(store, "/api/v1/shipping-zones", {
+  // Wix's legacy /api/v1/shipping-zones endpoint is not part of the current
+  // public REST API. Shipping zones/rates are represented by delivery
+  // profiles, regions, and carriers.
+  const { ok, status } = await wixFetch(store, "/ecom/v1/delivery-profiles/query", {
     method: "POST",
-    body: JSON.stringify({
-      name: "COD Shipping",
-      region: { countries: ["*"] },
-      shippingMethods: [
-        {
-          name: "Cash on Delivery",
-          type: "FLAT_RATE",
-          enabled: true,
-          fee: { rate: 0 },
-        },
-      ],
-    }),
+    body: JSON.stringify({ query: { paging: { limit: 100 } } }),
   });
-
-  if (!createRes.ok) return { success: false, error: "COD_SETUP_FAIL" };
+  if (!ok) {
+    if (status === 401 || status === 403) return { success: false, error: "AUTH_FAIL" };
+    return { success: false, error: `DELIVERY_PROFILE_QUERY_HTTP_${status}` };
+  }
+  // COD is a payment concept in Wix, not a standalone shipping-zone object.
+  // The order remains unpaid; an existing delivery profile is sufficient for
+  // this phase. Adding a carrier requires a selected delivery region and the
+  // account's configured carrier/rate schema.
   return { success: true };
 }
 
@@ -223,25 +248,37 @@ export async function createOrder(
   store: Store,
   orderData: OrderData,
 ): Promise<{ success: boolean; orderId?: string; error?: string }> {
-  const { ok, status, data } = await wixFetch(store, "/api/v1/orders", {
+  const total = (orderData.price * orderData.quantity).toFixed(2);
+  const { ok, status, data } = await wixFetch(store, "/ecom/v1/orders", {
     method: "POST",
     body: JSON.stringify({
-      customer: {
-        email: orderData.email,
-        phone: orderData.phone,
-        firstName: orderData.customerName.split(" ")[0] ?? orderData.customerName,
-        lastName: orderData.customerName.split(" ").slice(1).join(" ") || undefined,
-        address: {
-          addressLine: orderData.address1,
-          city: orderData.city,
-          subdivision: orderData.province,
-          postalCode: orderData.zip,
-          country: orderData.country,
+      order: {
+        lineItems: [
+          {
+            productName: { original: orderData.productTitle },
+            catalogReference: {
+              catalogItemId: orderData.variantId ?? orderData.productTitle,
+              appId: "215238eb-22a5-4c36-9e7b-e7c08025e04e",
+            },
+            itemType: { preset: "PHYSICAL" },
+            quantity: orderData.quantity,
+            price: { amount: total, currency: "USD" },
+            taxInfo: {
+              taxableAmount: { amount: total, currency: "USD" },
+              taxAmount: { amount: "0.00", currency: "USD" },
+              taxRate: "0",
+              taxIncludedInPrice: false,
+            },
+            paymentOption: "FULL_PAYMENT_OFFLINE",
+          },
+        ],
+        buyerInfo: {
+          email: orderData.email,
+          firstName: orderData.customerName.split(" ")[0] ?? orderData.customerName,
+          lastName: orderData.customerName.split(" ").slice(1).join(" ") || undefined,
+          ...(orderData.phone ? { contactDetails: { phone: orderData.phone } } : {}),
         },
-      },
-      shippingInfo: {
-        deliveryOption: "COD",
-        shipmentDetails: {
+        billingInfo: {
           address: {
             addressLine: orderData.address1,
             city: orderData.city,
@@ -249,17 +286,22 @@ export async function createOrder(
             postalCode: orderData.zip,
             country: orderData.country,
           },
+          ...(orderData.phone ? { contactDetails: { phone: orderData.phone } } : {}),
+        },
+        channelInfo: { type: "OTHER" },
+        priceSummary: {
+          subtotal: { amount: total, currency: "USD" },
+          shipping: { amount: "0.00", currency: "USD" },
+          tax: { amount: "0.00", currency: "USD" },
+          discount: { amount: "0.00", currency: "USD" },
+          total: { amount: total, currency: "USD" },
+        },
+        currency: "USD",
+        currencyConversionDetails: {
+          originalCurrency: "USD",
+          conversionRate: "1",
         },
       },
-      lineItems: [
-        {
-          name: orderData.productTitle,
-          quantity: orderData.quantity,
-          price: orderData.price,
-          variantId: orderData.variantId,
-        },
-      ],
-      paymentStatus: "PENDING",
     }),
   });
   if (ok) {

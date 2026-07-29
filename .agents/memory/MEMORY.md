@@ -1,3 +1,4 @@
 - [Custom fetch exports](custom-fetch-exports.md) — api-client-react/src/custom-fetch.ts must export setBaseUrl, setAuthTokenGetter, AuthTokenGetter or index.ts re-export fails.
 - [Orval zod v4 compat](orval-zod-compat.md) — orval generates zod v4 API (zod.int()); workspace must have zod ^4.0.0 installed in api-zod and api-client-react packages.
 - [api-zod barrel collision](api-zod-barrel.md) — lib/api-zod/src/index.ts must only export from ./generated/api (not ./generated/types) to avoid TS2308 duplicate export errors after codegen.
+- [Wix current APIs](wix-current-api.md) — use Catalog V3, eCommerce Orders, and Delivery Profiles; legacy /api/v1 product/order/shipping routes are unsupported.
